@@ -1,16 +1,14 @@
-using System.ComponentModel;
 using BobaShop.ClientNetworkLogic.Controls;
 using BobaShop.ClientNetworkLogic.Helpers;
+using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.ClientNetworkLogic.Theme;
 using BobaShop.CustomerApp.Controls;
 using BobaShop.CustomerApp.Services;
+using System.ComponentModel;
+using System.IO;
 
 namespace BobaShop.CustomerApp.Forms.Home;
 
-/// <summary>
-/// Trang chủ, hiển thị bên trong CustomerMainForm: banner ảnh tự chuyển, khu vực khuyến mãi
-/// và một số món nổi bật. Toàn bộ thực đơn nằm ở trang Thực đơn.
-/// </summary>
 [DesignerCategory("Code")]
 public class HomePage : Panel
 {
@@ -20,15 +18,25 @@ public class HomePage : Panel
     private const int PromotionGap = 20;
     private const int PromotionMinWidth = 300;
 
-    /// <summary>Số món nổi bật tối đa hiển thị ở trang chủ.</summary>
     private const int FeaturedLimit = 8;
-
-    // Tên mục ảnh trong Properties/Resources.resx.
     private const string BrandCupsResourceName = "brand_cups";
 
     private readonly IMenuService _menuService;
     private readonly IPromotionService _promotionService;
     private readonly List<PromotionCard> _promotionCards = new();
+
+    
+    private readonly RecommendationApiClient _apiClient;
+    private readonly RecommendationPanel _pnlPopular;
+    private readonly RecommendationPanel _pnlTopRated;
+    private readonly RecommendationPanel _pnlNew;
+    private readonly RecommendationPanel _pnlForYou;
+
+    private readonly Label _lblPopular;
+    private readonly Label _lblTopRated;
+    private readonly Label _lblNew;
+    private readonly Label _lblForYou;
+   
 
     private readonly ImageSlideshow _banner;
     private readonly Label _lblPromotions;
@@ -45,8 +53,8 @@ public class HomePage : Panel
     {
         _menuService = menuService;
         _promotionService = promotionService;
+        _apiClient = new RecommendationApiClient(); 
 
-        // Chân trang nằm sát đáy vùng cuộn nên trang này không thêm lề dưới.
         AutoScroll = true;
         BackColor = AppColors.Background;
 
@@ -68,6 +76,19 @@ public class HomePage : Panel
         _lblPromotionStatus = CreateStatusLabel();
         _lblFeatured = CreateSectionTitle("Món nổi bật");
         _lblFeaturedStatus = CreateStatusLabel();
+
+     
+        _lblPopular = CreateSectionTitle("🔥 Bán chạy tuần này");
+        _pnlPopular = new RecommendationPanel { BackColor = AppColors.Background };
+
+        _lblTopRated = CreateSectionTitle("⭐ Đánh giá cao");
+        _pnlTopRated = new RecommendationPanel { BackColor = AppColors.Background };
+
+        _lblNew = CreateSectionTitle("✨ Món mới ra mắt");
+        _pnlNew = new RecommendationPanel { BackColor = AppColors.Background };
+
+        _lblForYou = CreateSectionTitle("💖 Dành cho bạn");
+        _pnlForYou = new RecommendationPanel { BackColor = AppColors.Background };
 
         _lnkViewAll = new LinkLabel
         {
@@ -93,16 +114,25 @@ public class HomePage : Panel
         Controls.Add(_lnkViewAll);
         Controls.Add(_lblFeaturedStatus);
         Controls.Add(_grid);
+
+       
+        Controls.Add(_lblPopular);
+        Controls.Add(_pnlPopular);
+        Controls.Add(_lblTopRated);
+        Controls.Add(_pnlTopRated);
+        Controls.Add(_lblNew);
+        Controls.Add(_pnlNew);
+        Controls.Add(_lblForYou);
+        Controls.Add(_pnlForYou);
+
         Controls.Add(_footer);
 
         Resize += (_, _) => LayoutContent();
         LayoutContent();
     }
 
-    /// <summary>Người dùng bấm "Xem tất cả thực đơn". CustomerMainForm chuyển sang trang Thực đơn.</summary>
     public event EventHandler? ViewAllRequested;
 
-    /// <summary>Tải khuyến mãi và món nổi bật. Lỗi phần nào thì báo ở phần đó, không ảnh hưởng phần còn lại.</summary>
     public async Task LoadAsync()
     {
         SetStatus(_lblPromotionStatus, "Đang tải khuyến mãi...");
@@ -112,6 +142,27 @@ public class HomePage : Panel
         var featuredTask = LoadFeaturedAsync();
         await promotionsTask;
         await featuredTask;
+
+        // TẢI DỮ LIỆU GỢI Ý
+        try
+        {
+            var popularData = await _apiClient.GetPopularMockAsync();
+            var topRatedData = await _apiClient.GetTopRatedMockAsync();
+            var newData = await _apiClient.GetNewArrivalsMockAsync();
+            var forYouData = await _apiClient.GetForYouMockAsync(1); 
+
+            if (!IsDisposed)
+            {
+                _pnlPopular.LoadData(popularData, _apiClient);
+                _pnlTopRated.LoadData(topRatedData, _apiClient);
+                _pnlNew.LoadData(newData, _apiClient);
+                _pnlForYou.LoadData(forYouData, _apiClient);
+            }
+        }
+        catch (Exception)
+        {
+            
+        }
     }
 
     private static Label CreateSectionTitle(string text)
@@ -143,10 +194,7 @@ public class HomePage : Panel
         try
         {
             var promotions = await _promotionService.GetActivePromotionsAsync();
-            if (IsDisposed)
-            {
-                return;
-            }
+            if (IsDisposed) return;
 
             foreach (var card in _promotionCards)
             {
@@ -178,10 +226,7 @@ public class HomePage : Panel
         try
         {
             var products = await _menuService.GetFeaturedProductsAsync();
-            if (IsDisposed)
-            {
-                return;
-            }
+            if (IsDisposed) return;
 
             _grid.SetProducts(products.Take(FeaturedLimit));
             SetStatus(_lblFeaturedStatus, products.Count == 0 ? "Hiện chưa có món nổi bật." : null);
@@ -195,7 +240,6 @@ public class HomePage : Panel
         }
     }
 
-    /// <summary>Đặt dòng trạng thái của một khu vực. Truyền null để ẩn.</summary>
     private void SetStatus(Label label, string? text)
     {
         label.Text = text ?? string.Empty;
@@ -203,13 +247,9 @@ public class HomePage : Panel
         LayoutContent();
     }
 
-    /// <summary>Xếp các khu vực từ trên xuống theo bề rộng hiện tại của trang.</summary>
     private void LayoutContent()
     {
-        if (_isLayingOut)
-        {
-            return;
-        }
+        if (_isLayingOut) return;
 
         _isLayingOut = true;
         try
@@ -217,7 +257,6 @@ public class HomePage : Panel
             var padding = UiScale.Px(PagePadding);
             var width = Math.Max(UiScale.Px(400), ClientSize.Width - (padding * 2));
 
-            // Khi đang cuộn, vị trí control con tính theo điểm cuộn hiện tại.
             var origin = AutoScrollPosition;
             var x = padding + origin.X;
             var y = padding + origin.Y;
@@ -260,7 +299,7 @@ public class HomePage : Panel
 
             y += UiScale.Px(SectionGap);
 
-            // Món nổi bật, liên kết "Xem tất cả" nằm cùng hàng ở mép phải.
+            // Món nổi bật.
             _lblFeatured.Location = new Point(x - titleInset, y);
             _lnkViewAll.Location = new Point(
                 x + width - _lnkViewAll.PreferredWidth,
@@ -276,7 +315,34 @@ public class HomePage : Panel
             _grid.Location = new Point(x - _grid.HorizontalInset, y);
             y += _grid.LayoutForWidth(width) + UiScale.Px(SectionGap);
 
-            // Chân trang phủ hết bề ngang, không chừa lề hai bên như các khu vực phía trên.
+            // --- 4 KHỐI GỢI Ý ---
+            int panelHeight = UiScale.Px(280);
+
+            // Bán chạy
+            _lblPopular.Location = new Point(x - titleInset, y);
+            y += _lblPopular.PreferredHeight + UiScale.Px(8);
+            _pnlPopular.SetBounds(x, y, width, panelHeight);
+            y += panelHeight + UiScale.Px(SectionGap);
+
+            // Đánh giá cao
+            _lblTopRated.Location = new Point(x - titleInset, y);
+            y += _lblTopRated.PreferredHeight + UiScale.Px(8);
+            _pnlTopRated.SetBounds(x, y, width, panelHeight);
+            y += panelHeight + UiScale.Px(SectionGap);
+
+            // Món mới
+            _lblNew.Location = new Point(x - titleInset, y);
+            y += _lblNew.PreferredHeight + UiScale.Px(8);
+            _pnlNew.SetBounds(x, y, width, panelHeight);
+            y += panelHeight + UiScale.Px(SectionGap);
+
+            // Dành cho bạn
+            _lblForYou.Location = new Point(x - titleInset, y);
+            y += _lblForYou.PreferredHeight + UiScale.Px(8);
+            _pnlForYou.SetBounds(x, y, width, panelHeight);
+            y += panelHeight + UiScale.Px(SectionGap);
+
+            // Chân trang
             _footer.SetBounds(origin.X, y, ClientSize.Width, UiScale.Px(PageFooter.FooterHeight));
         }
         finally

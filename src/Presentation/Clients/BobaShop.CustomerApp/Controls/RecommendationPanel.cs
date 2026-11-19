@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using BobaShop.Application.Recommendations.Dtos;
+using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.ClientNetworkLogic.Theme;
 
 namespace BobaShop.CustomerApp.Controls
@@ -25,12 +27,11 @@ namespace BobaShop.CustomerApp.Controls
             this.Controls.Add(flpCards);
         }
 
-        // CẬP NHẬT Ở ĐÂY: Thêm Image Img vào List
-        public void LoadData(List<(string Name, decimal Price, string Reason, Image Img)> mockData)
+        public void LoadData(List<RecommendedProductDto> data, RecommendationApiClient apiClient)
         {
             flpCards.Controls.Clear();
 
-            if (mockData == null || mockData.Count == 0)
+            if (data == null || data.Count == 0)
             {
                 Label lblEmpty = new Label
                 {
@@ -43,18 +44,12 @@ namespace BobaShop.CustomerApp.Controls
                 return;
             }
 
-            foreach (var item in mockData)
+            foreach (var item in data)
             {
                 ProductMiniCard card = new ProductMiniCard();
-
-                // CẬP NHẬT Ở ĐÂY: Truyền thêm item.Img vào hàm SetData
-                card.SetData(item.Name, item.Price, item.Reason, item.Img);
-
-                card.Click += (s, e) =>
-                {
-                    MessageBox.Show($"Bạn vừa chọn món: {item.Name}", "Thông báo");
-                };
-
+                Image? img = apiClient.LoadImage(item.ImageURL);
+                card.SetData(item.Name, item.Price, item.Reason, img);
+                card.Click += (s, e) => MessageBox.Show($"Bạn vừa chọn món: {item.Name}", "Thông báo");
                 flpCards.Controls.Add(card);
             }
         }

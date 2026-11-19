@@ -1,54 +1,71 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Drawing;
-using System.IO; // Cần thêm để đọc file ảnh
 using System.Windows.Forms;
-using BobaShop.CustomerApp.Controls;
+using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.ClientNetworkLogic.Theme;
+using BobaShop.CustomerApp.Controls;
 
 namespace BobaShop.CustomerApp
 {
     public partial class Form1 : Form
     {
+        private readonly RecommendationApiClient _apiClient = new RecommendationApiClient();
+
+        private RecommendationPanel _pnlPopular;
+        private RecommendationPanel _pnlTopRated;
+        private RecommendationPanel _pnlNew;
+
         public Form1()
         {
             InitializeComponent();
 
-            // 1. Cấu hình Form
             this.BackColor = AppColors.Background;
-            this.Size = new Size(900, 600);            this.Text = "BobaShop - Trang chủ";
+            this.Size = new Size(900, 850);
+            this.Text = "BobaShop - Test Gợi ý";
 
-            // 2. Tạo Tiêu đề
+            _pnlPopular = CreatePanel("🔥 Bán chạy tuần này", 20);
+            _pnlTopRated = CreatePanel("⭐ Đánh giá cao", 310);
+            _pnlNew = CreatePanel("✨ Món mới ra mắt", 600);
+        }
+
+        private RecommendationPanel CreatePanel(string title, int yPosition)
+        {
             Label lblTitle = new Label
             {
-                Text = "🔥 Bán chạy tuần này",
-                Font = new Font("Segoe UI", 14, FontStyle.Bold),
+                Text = title,
+                Font = new Font("Segoe UI", 12, FontStyle.Bold),
                 ForeColor = AppColors.TextPrimary,
-                Location = new Point(20, 20),
+                Location = new Point(20, yPosition),
                 AutoSize = true
             };
             this.Controls.Add(lblTitle);
 
-            // 3. Tạo Khung chứa thẻ món (BẠN BỊ THIẾU ĐOẠN NÀY)
-            var testPanel = new RecommendationPanel();
-            testPanel.Location = new Point(20, 60);
-            this.Controls.Add(testPanel);
-
-            // 4. Lấy đường dẫn tới thư mục Resources
-            string resourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
-
-            // 5. Tạo dữ liệu giả (Mock Data) với ảnh thật
-            // Lưu ý: Đổi tên file "tra_sua.jpg", "tra_dao.jpg"... cho khớp với tên file thật trong thư mục Resources của bạn
-            var mockData = new List<(string, decimal, string, Image)>
+            var panel = new RecommendationPanel
             {
-                ("Trà sữa trân châu", 35000, "Bán chạy nhất", Image.FromFile(Path.Combine(resourcePath, "tra_sua.jpg"))),
-                ("Trà đào cam sả", 38000, "Khách hay gọi", Image.FromFile(Path.Combine(resourcePath, "tra_dao.jpg"))),
-                ("Matcha đá xay", 45000, "Món mới", Image.FromFile(Path.Combine(resourcePath, "matcha.jpg"))),
-                ("Cà phê sữa đá", 29000, "Bán chạy tuần này", Image.FromFile(Path.Combine(resourcePath, "cafe.jpg")))
+                Location = new Point(20, yPosition + 30),
+                Size = new Size(840, 250)
             };
+            this.Controls.Add(panel);
+            return panel;
+        }
 
-            // 6. Nạp dữ liệu vào khung
-            testPanel.LoadData(mockData);
+        protected override async void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            try
+            {
+                var popularData = await _apiClient.GetPopularMockAsync();
+                var topRatedData = await _apiClient.GetTopRatedMockAsync();
+                var newData = await _apiClient.GetNewArrivalsMockAsync();
+
+                _pnlPopular.LoadData(popularData, _apiClient);
+                _pnlTopRated.LoadData(topRatedData, _apiClient);
+                _pnlNew.LoadData(newData, _apiClient);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi tải dữ liệu: " + ex.Message);
+            }
         }
     }
 }
