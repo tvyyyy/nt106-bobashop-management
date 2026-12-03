@@ -80,6 +80,10 @@ if (firebaseEnabled)
 builder.Services.AddScoped<IAuthService, BobaShop.Application.Services.AuthService>();
 builder.Services.AddControllers().AddJsonOptions(options => BobaShop.Application.Common.ApiJson.Configure(options.JsonSerializerOptions));
 builder.Services.AddScoped<BobaShop.Application.Interfaces.IMenuService, BobaShop.Application.Services.MenuService>();
+builder.Services.AddSingleton(builder.Configuration.GetRequiredSection("Pricing:SizeSurcharge").Get<BobaShop.Application.Services.SizePricingOptions>()!);
+builder.Services.AddSingleton<BobaShop.Application.Services.OrderPriceCalculator>();
+builder.Services.AddScoped<BobaShop.Application.Interfaces.IOrderService, BobaShop.Application.Services.OrderService>();
+builder.Services.AddSingleton<BobaShop.Application.Interfaces.IOrderNotifier, BobaShop.WebAPI.Services.NoOpOrderNotifier>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>

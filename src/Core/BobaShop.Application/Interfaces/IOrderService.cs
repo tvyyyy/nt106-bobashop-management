@@ -15,6 +15,11 @@ public interface IOrderService
 
 public interface IOrderRepository
 {
+    Task<Dictionary<int, decimal>> ProductPricesAsync(int[] ids, CancellationToken ct);
+    Task<Dictionary<int, decimal>> ToppingPricesAsync(int[] ids, CancellationToken ct);
+    Task<bool> ActiveTableAsync(int id, CancellationToken ct);
+    Task<IReadOnlyList<OrderSummaryDto>> ListAsync(int? userId, OrderStatus? status, string? search, DateTime? from, DateTime? to, CancellationToken ct);
+    Task<OrderDto?> FindAsync(int id, int? userId, CancellationToken ct);
     void Add(Order order);
     Task<bool> TryUpdateStatusAsync(int orderId, OrderStatus from, OrderStatus to, CancellationToken ct);
 }

@@ -1,0 +1,47 @@
+using BobaShop.Application.DTOs.Orders;
+using BobaShop.Application.Interfaces;
+using BobaShop.Domain.Entities;
+using BobaShop.Domain.Enums;
+using BobaShop.Persistence.Context;
+using Microsoft.EntityFrameworkCore;
+
+namespace BobaShop.Persistence.Repositories;
+
+public sealed class OrderRepository(ApplicationDbContext db) : IOrderRepository
+{
+    public void Add(Order order) => db.Orders.Add(order);
+    public Task<Dictionary<int, decimal>> ProductPricesAsync(int[] ids, CancellationToken ct) =>
+        db.Products.AsNoTracking().Where(x => ids.Contains(x.ProductID) && x.IsAvailable).ToDictionaryAsync(x => x.ProductID, x => x.Price, ct);
+    public Task<Dictionary<int, decimal>> ToppingPricesAsync(int[] ids, CancellationToken ct) =>
+        db.Toppings.AsNoTracking().Where(x => ids.Contains(x.ToppingID) && x.IsAvailable).ToDictionaryAsync(x => x.ToppingID, x => x.Price, ct);
+    public Task<bool> ActiveTableAsync(int id, CancellationToken ct) =>
+        db.DiningTables.AnyAsync(x => x.TableID == id && x.IsActive, ct);
+    public async Task<bool> TryUpdateStatusAsync(int orderId, OrderStatus from, OrderStatus to, CancellationToken ct) =>
+        await db.Orders.Where(o => o.OrderID == orderId && o.Status == from)
+            .ExecuteUpdateAsync(set => set.SetProperty(o => o.Status, to), ct) == 1;
+
+    public async Task<IReadOnlyList<OrderSummaryDto>> ListAsync(int? userId, OrderStatus? status, string? search, DateTime? from, DateTime? to, CancellationToken ct)
+    {
+        var query = db.Orders.AsNoTracking();
+        if (userId.HasValue) query = query.Where(o => o.UserID == userId);
+        if (status.HasValue) query = query.Where(o => o.Status == status);
+        if (from.HasValue) query = query.Where(o => o.CreatedAt >= from.Value.ToUniversalTime());
+        if (to.HasValue) query = query.Where(o => o.CreatedAt <= to.Value.ToUniversalTime());
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = "%" + search.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+            int.TryParse(search.Trim(), out int orderId);
+            query = query.Where(o => o.OrderID == orderId || EF.Functions.ILike(o.User.FullName, pattern, @"\") || EF.Functions.ILike(o.User.Phone, pattern, @"\"));
+        }
+        return await query.OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.OrderID)
+            .Select(o => new OrderSummaryDto(o.OrderID, o.UserID, o.Status, o.FinalAmount, o.CreatedAt)).ToListAsync(ct);
+    }
+
+    public Task<OrderDto?> FindAsync(int id, int? userId, CancellationToken ct) =>
+        db.Orders.AsNoTracking().Where(o => o.OrderID == id && (!userId.HasValue || o.UserID == userId))
+            .Select(o => new OrderDto(o.OrderID, o.UserID, o.Status, o.FinalAmount, o.CreatedAt, o.OrderType, o.TableID, o.PaymentMethod,
+                o.PaymentStatus, o.TotalAmount, o.DiscountAmount, o.OrderDetails.OrderBy(d => d.OrderDetailID).Select(d =>
+                    new OrderDetailDto(d.ProductID, d.Product.ProductName, d.UnitPrice, d.Quantity, d.Size, d.SugarLevel, d.IceLevel, d.Note,
+                        d.OrderDetailToppings.OrderBy(t => t.ID).Select(t => new OrderDetailToppingDto(t.ToppingID, t.Topping.ToppingName, t.Price)).ToList())).ToList()))
+            .SingleOrDefaultAsync(ct);
+}
