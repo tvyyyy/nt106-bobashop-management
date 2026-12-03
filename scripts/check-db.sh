@@ -89,6 +89,14 @@ WHERE table_name='PasswordResetTokens' AND column_name IN ('TokenID','UserID','T
 SQL
 )"
 
+expect "Cột ERD cho đơn, voucher và sản phẩm" 6 "$(q <<'SQL'
+SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND (
+(table_name='Orders' AND column_name IN ('PaymentStatus','TableID','PayOSOrderCode','PaidAt')) OR
+(table_name='Products' AND column_name='CreatedAt') OR
+(table_name='Vouchers' AND column_name='DiscountType'));
+SQL
+)"
+
 echo "== 3. Dữ liệu seed =="
 expect "Số dòng Roles" 2 "$(q <<'SQL'
 SELECT count(*) FROM "Roles";
