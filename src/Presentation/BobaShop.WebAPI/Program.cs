@@ -79,6 +79,7 @@ if (firebaseEnabled)
 // 3. Controllers & Swagger
 builder.Services.AddScoped<IAuthService, BobaShop.Application.Services.AuthService>();
 builder.Services.AddControllers().AddJsonOptions(options => BobaShop.Application.Common.ApiJson.Configure(options.JsonSerializerOptions));
+builder.Services.AddScoped<BobaShop.Application.Interfaces.IMenuService, BobaShop.Application.Services.MenuService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
