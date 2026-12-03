@@ -47,6 +47,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30), RoleClaimType = "role"
     };
     options.MapInboundClaims = false;
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var path = context.Request.Path;
+            if ((path.StartsWithSegments(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Orders)
+                || path.StartsWithSegments(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Notifications))
+                && context.Request.Query.TryGetValue("access_token", out var token))
+                context.Token = token;
+            return Task.CompletedTask;
+        }
+    };
 });
 builder.Services.AddAuthorization(options =>
 {
@@ -83,7 +95,8 @@ builder.Services.AddScoped<BobaShop.Application.Interfaces.IMenuService, BobaSho
 builder.Services.AddSingleton(builder.Configuration.GetRequiredSection("Pricing:SizeSurcharge").Get<BobaShop.Application.Services.SizePricingOptions>()!);
 builder.Services.AddSingleton<BobaShop.Application.Services.OrderPriceCalculator>();
 builder.Services.AddScoped<BobaShop.Application.Interfaces.IOrderService, BobaShop.Application.Services.OrderService>();
-builder.Services.AddSingleton<BobaShop.Application.Interfaces.IOrderNotifier, BobaShop.WebAPI.Services.NoOpOrderNotifier>();
+builder.Services.AddSingleton<BobaShop.Application.Interfaces.IOrderNotifier, BobaShop.WebAPI.Services.SignalROrderNotifier>();
+builder.Services.AddSignalR().AddJsonProtocol(options => BobaShop.Application.Common.ApiJson.Configure(options.PayloadSerializerOptions));
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
@@ -142,5 +155,7 @@ if (app.Environment.IsDevelopment()) app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<BobaShop.WebAPI.Hubs.OrderHub>(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Orders);
+app.MapHub<BobaShop.WebAPI.Hubs.NotificationHub>(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Notifications);
 
 app.Run();
