@@ -481,3 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 serviceAccountKey.json
+
+# Coffee Sales input and local reports
+/tools/data/raw/
+/tools/data/out/
