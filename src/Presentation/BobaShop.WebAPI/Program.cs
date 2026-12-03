@@ -32,7 +32,7 @@ var jwtSettings = new AuthOptions
 {
     Issuer = jwtSection["Issuer"] ?? "BobaShop",
     Audience = jwtSection["Audience"] ?? "BobaShop.Clients",
-    Key = jwtSection["Key"] ?? string.Empty,
+    Key = jwtSection["Secret"] ?? jwtSection["Key"] ?? string.Empty,
     ExpiryMinutes = int.TryParse(jwtSection["ExpiryMinutes"], out var expiryMinutes) ? expiryMinutes : 60
 };
 if (string.IsNullOrWhiteSpace(jwtSettings.Key) || Encoding.UTF8.GetByteCount(jwtSettings.Key) < 32)
@@ -50,6 +50,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
     options.AddPolicy("Customer", policy => policy.RequireRole("Customer"));
     options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
 });
@@ -76,7 +77,13 @@ if (firebaseEnabled)
 }
 
 // 3. Controllers & Swagger
-builder.Services.AddControllers();
+builder.Services.AddScoped<IAuthService, BobaShop.Application.Services.AuthService>();
+builder.Services.AddControllers().AddJsonOptions(options => BobaShop.Application.Common.ApiJson.Configure(options.JsonSerializerOptions));
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
+        .AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -111,6 +118,9 @@ else if (runSeed || runClearSeed)
 }
 
 // 5. Middleware pipeline
+app.UseMiddleware<BobaShop.WebAPI.Middleware.ExceptionHandlingMiddleware>();
+app.UseStatusCodePages();
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
@@ -123,6 +133,7 @@ app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+if (app.Environment.IsDevelopment()) app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

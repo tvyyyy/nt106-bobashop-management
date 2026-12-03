@@ -4,15 +4,11 @@ namespace BobaShop.Infrastructure.Auth;
 
 public class PasswordHasher : IPasswordHasher
 {
-    public string Hash(string value)
-    {
-        var salt = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
-        var derived = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(value, salt, 210_000, System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
-        return $"pbkdf2-sha256$210000${Convert.ToBase64String(salt)}${Convert.ToBase64String(derived)}";
-    }
+    public string Hash(string value) => BCrypt.Net.BCrypt.EnhancedHashPassword(value, workFactor: 11);
 
     public bool Verify(string value, string hash)
     {
+        if (hash.StartsWith("$2", StringComparison.Ordinal)) return BCrypt.Net.BCrypt.EnhancedVerify(value, hash);
         var parts = hash.Split('$');
         if (parts.Length != 4 || parts[0] != "pbkdf2-sha256" || !int.TryParse(parts[1], out var iterations)) return false;
         try

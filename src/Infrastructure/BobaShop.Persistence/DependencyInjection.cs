@@ -9,6 +9,8 @@
        public static IServiceCollection AddPersistence(this IServiceCollection services, string connectionString)
        {
            services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
+           services.AddScoped<BobaShop.Application.Interfaces.IUserRepository, Repositories.UserRepository>();
+           services.AddScoped<BobaShop.Application.Interfaces.IUnitOfWork, Repositories.UnitOfWork>();
            return services;
        }
    }
