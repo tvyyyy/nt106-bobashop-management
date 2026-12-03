@@ -1,0 +1,61 @@
+namespace BobaShop.Application.Common.Constants;
+
+public static class ApiRoutes
+{
+    public static class Auth
+    {
+        public const string Base = "/api/auth";
+        public const string Register = "register";
+        public const string Login = "login";
+        public const string Me = "me";
+    }
+
+    public static class Categories
+    {
+        public const string Base = "/api/categories";
+    }
+
+    public static class Products
+    {
+        public const string Base = "/api/products";
+        public const string ById = "{id:int}";
+    }
+
+    public static class Toppings
+    {
+        public const string Base = "/api/toppings";
+    }
+
+    public static class Tables
+    {
+        public const string Base = "/api/tables";
+    }
+
+    public static class Orders
+    {
+        public const string Base = "/api/orders";
+        public const string ById = "{id:int}";
+        public const string Cancel = "{id:int}/cancel";
+    }
+
+    public static class Recommendations
+    {
+        public const string Base = "/api/recommendations";
+    }
+
+    public static class Hubs
+    {
+        public const string Orders = "/hubs/orders";
+        public const string Notifications = "/hubs/notifications";
+    }
+
+    public static class Manager
+    {
+        public static class Orders
+        {
+            public const string Base = "/api/manager/orders";
+            public const string ById = "{id:int}";
+            public const string Status = "{id:int}/status";
+        }
+    }
+}
