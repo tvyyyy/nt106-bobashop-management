@@ -1,3 +1,4 @@
+using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Controls;
 using BobaShop.ClientNetworkLogic.Helpers;
 using BobaShop.ClientNetworkLogic.Services;
@@ -25,7 +26,6 @@ public class HomePage : Panel
     private readonly IPromotionService _promotionService;
     private readonly List<PromotionCard> _promotionCards = new();
 
-    
     private readonly RecommendationApiClient _apiClient;
     private readonly RecommendationPanel _pnlPopular;
     private readonly RecommendationPanel _pnlTopRated;
@@ -36,7 +36,6 @@ public class HomePage : Panel
     private readonly Label _lblTopRated;
     private readonly Label _lblNew;
     private readonly Label _lblForYou;
-   
 
     private readonly ImageSlideshow _banner;
     private readonly Label _lblPromotions;
@@ -53,7 +52,7 @@ public class HomePage : Panel
     {
         _menuService = menuService;
         _promotionService = promotionService;
-        _apiClient = new RecommendationApiClient(); 
+        _apiClient = new RecommendationApiClient("http://localhost:5227");
 
         AutoScroll = true;
         BackColor = AppColors.Background;
@@ -77,7 +76,6 @@ public class HomePage : Panel
         _lblFeatured = CreateSectionTitle("Món nổi bật");
         _lblFeaturedStatus = CreateStatusLabel();
 
-     
         _lblPopular = CreateSectionTitle("🔥 Bán chạy tuần này");
         _pnlPopular = new RecommendationPanel { BackColor = AppColors.Background };
 
@@ -115,7 +113,6 @@ public class HomePage : Panel
         Controls.Add(_lblFeaturedStatus);
         Controls.Add(_grid);
 
-       
         Controls.Add(_lblPopular);
         Controls.Add(_pnlPopular);
         Controls.Add(_lblTopRated);
@@ -143,13 +140,13 @@ public class HomePage : Panel
         await promotionsTask;
         await featuredTask;
 
-        // TẢI DỮ LIỆU GỢI Ý
+        // TẢI DỮ LIỆU GỢI Ý TỪ API THẬT
         try
         {
-            var popularData = await _apiClient.GetPopularMockAsync();
-            var topRatedData = await _apiClient.GetTopRatedMockAsync();
-            var newData = await _apiClient.GetNewArrivalsMockAsync();
-            var forYouData = await _apiClient.GetForYouMockAsync(1); 
+            var popularData = await _apiClient.GetPopularAsync();
+            var topRatedData = await _apiClient.GetTopRatedAsync();
+            var newData = await _apiClient.GetNewArrivalsAsync();
+            var forYouData = await _apiClient.GetForUserAsync(1);
 
             if (!IsDisposed)
             {
@@ -159,9 +156,12 @@ public class HomePage : Panel
                 _pnlForYou.LoadData(forYouData, _apiClient);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            
+            if (!IsDisposed)
+            {
+                MessageBox.Show($"Lỗi gọi API gợi ý: {ex.Message}", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
     }
 

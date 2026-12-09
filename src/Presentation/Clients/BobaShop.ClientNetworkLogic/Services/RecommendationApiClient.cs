@@ -1,8 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using BobaShop.Application.Contracts;
 using BobaShop.Application.Recommendations.Dtos;
 using BobaShop.Domain.Enums;
 
@@ -11,6 +18,85 @@ namespace BobaShop.ClientNetworkLogic.Services
     public class RecommendationApiClient
     {
         private readonly string _resourcePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
+        private readonly HttpClient? _httpClient;
+        private readonly bool _useMock;
+
+        private static readonly JsonSerializerOptions _jsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            Converters = { new JsonStringEnumConverter() }
+        };
+
+        public RecommendationApiClient(string? baseUrl = null, bool useMock = false, string? accessToken = null)
+        {
+            if (useMock || string.IsNullOrWhiteSpace(baseUrl))
+            {
+                _useMock = true;
+                return;
+            }
+
+            _httpClient = new HttpClient
+            {
+                BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/"),
+                Timeout = TimeSpan.FromSeconds(15)
+            };
+
+            SetAccessToken(accessToken);
+        }
+
+        public void SetAccessToken(string? accessToken)
+        {
+            if (_httpClient is null) return;
+
+            _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrWhiteSpace(accessToken)
+                ? null
+                : new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        private async Task<List<RecommendedProductDto>> GetListAsync(string url)
+        {
+            var envelope = await _httpClient!.GetFromJsonAsync<ApiResponse<List<RecommendedProductDto>>>(
+                url, _jsonOptions);
+            return envelope?.Data ?? new List<RecommendedProductDto>();
+        }
+
+        public async Task<List<RecommendedProductDto>> GetPopularAsync()
+        {
+            if (_useMock || _httpClient is null)
+                return await GetPopularMockAsync();
+
+            return await GetListAsync("api/recommendations/popular");
+        }
+
+        public async Task<List<RecommendedProductDto>> GetTopRatedAsync()
+        {
+            if (_useMock || _httpClient is null)
+                return await GetTopRatedMockAsync();
+
+            return await GetListAsync("api/recommendations/top-rated");
+        }
+
+        public async Task<List<RecommendedProductDto>> GetNewArrivalsAsync()
+        {
+            if (_useMock || _httpClient is null)
+                return await GetNewArrivalsMockAsync();
+
+            return await GetListAsync("api/recommendations/new");
+        }
+
+        public async Task<List<RecommendedProductDto>> GetForUserAsync(int userId)
+        {
+            if (_useMock || _httpClient is null)
+                return await GetForYouMockAsync(userId);
+
+            using var response = await _httpClient.GetAsync($"api/recommendations/for-you?userId={userId}");
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return new List<RecommendedProductDto>();
+
+            response.EnsureSuccessStatusCode();
+            var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<List<RecommendedProductDto>>>(_jsonOptions);
+            return envelope?.Data ?? new List<RecommendedProductDto>();
+        }
 
         public async Task<List<RecommendedProductDto>> GetPopularMockAsync()
         {
