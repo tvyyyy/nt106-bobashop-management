@@ -10,10 +10,12 @@ static class Program
 {
     private const string ApiArgumentName = "--api";
 
+
+    private const string DefaultApiUrl = "http://localhost:5227";
+
     [STAThread]
     static void Main(string[] args)
     {
-        // Đã thêm lại 2 dấu // ở đây
         // https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
 
@@ -37,7 +39,8 @@ static class Program
             }
         }
 
-        return null;
+        // Trả về URL mặc định để khi bấm F5 chạy trực tiếp vẫn kết nối sang Server thật
+        return DefaultApiUrl;
     }
 
     private static void Run(string? apiBaseUrl)
@@ -45,7 +48,6 @@ static class Program
         IAuthService authService;
         IProfileService profileService;
         IMenuService menuService;
-
         IPromotionService promotionService;
 
         if (apiBaseUrl is null)
