@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Drawing;
 
 namespace BobaShop.CustomerApp
 {
@@ -11,6 +12,7 @@ namespace BobaShop.CustomerApp
 
     public class CartItem
     {
+        public Image? ProductImage { get; set; }
         public int ProductID { get; set; }
         public string ProductName { get; set; } = "Trà Sữa";
         public decimal BasePrice { get; set; }
