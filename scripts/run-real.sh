@@ -7,9 +7,9 @@ PG_DIR="/c/Users/Admin/Downloads/postgresql-18.7-1-windows-x64-binaries/pgsql"
 API_PID=""
 trap '[ -n "$API_PID" ] && kill "$API_PID" 2>/dev/null || true' EXIT
 
-PGPASSWORD=123456 "$PG_DIR/bin/createdb.exe" -U postgres bobashop 2>/dev/null || true
+PGPASSWORD=24 "$PG_DIR/bin/createdb.exe" -U postgres bobashop 2>/dev/null || true
 
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=bobashop;Username=postgres;Password=123456" --project "$API_PROJ" >/dev/null
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=bobashop;Username=postgres;Password=24" --project "$API_PROJ" >/dev/null
 dotnet user-secrets set "Jwt:Key" "BobaShop_SuperSecret_JWT_Key_NT106_2026_Secure!" --project "$API_PROJ" >/dev/null
 
 echo "Đang khởi chạy WebAPI..."

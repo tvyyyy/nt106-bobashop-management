@@ -1,8 +1,4 @@
-using System;
-using System.ComponentModel;
-using System.Drawing;
-using System.IO; // Bổ sung thư viện để dùng Path.Combine
-using System.Windows.Forms;
+using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Controls;
 using BobaShop.ClientNetworkLogic.Helpers;
 using BobaShop.ClientNetworkLogic.Theme;
@@ -10,7 +6,13 @@ using BobaShop.CustomerApp.Controls;
 using BobaShop.CustomerApp.Forms.Home;
 using BobaShop.CustomerApp.Forms.Menu;
 using BobaShop.CustomerApp.Forms.Profile;
+using BobaShop.CustomerApp.Forms;
 using BobaShop.CustomerApp.Services;
+using System;
+using System.ComponentModel;
+using System.Drawing;
+using System.IO; // Bổ sung thư viện để dùng Path.Combine
+using System.Windows.Forms;
 
 namespace BobaShop.CustomerApp.Forms.Main;
 
@@ -258,8 +260,7 @@ public class CustomerMainForm : Form
 
     private void BtnCart_Click(object? sender, EventArgs e)
     {
-        // Màn giỏ hàng hiện có của Ngân.
-        using var cartForm = new GH();
+        using var cartForm = new CartForm();
         cartForm.ShowDialog(this);
     }
 
@@ -271,7 +272,7 @@ public class CustomerMainForm : Form
 
     private void LnkLogout_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
     {
-        // TODO: xóa phiên trong SessionManager của Ngân khi có.
+        SessionManager.Current.Clear();
         LoggedOut = true;
         Close();
     }

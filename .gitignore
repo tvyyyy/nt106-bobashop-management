@@ -485,3 +485,4 @@ serviceAccountKey.json
 # Coffee Sales input and local reports
 /tools/data/raw/
 /tools/data/out/
+*.zip

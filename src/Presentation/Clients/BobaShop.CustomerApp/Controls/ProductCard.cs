@@ -34,7 +34,14 @@ public class ProductCard : Control
             | ControlStyles.ResizeRedraw,
             true);
         BackColor = AppColors.Surface;
+        Cursor = Cursors.Hand;
         TabStop = false;
+
+        Click += (_, _) =>
+        {
+            using var detailForm = new Forms.picProduct(Product, _image);
+            detailForm.ShowDialog(FindForm());
+        };
     }
 
     public MenuProduct Product { get; }

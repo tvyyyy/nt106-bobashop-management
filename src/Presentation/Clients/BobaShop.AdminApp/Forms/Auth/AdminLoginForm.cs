@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Drawing.Drawing2D;
 using BobaShop.AdminApp.Services;
 using BobaShop.ClientNetworkLogic.Controls;
 using BobaShop.ClientNetworkLogic.Helpers;
@@ -6,25 +7,19 @@ using BobaShop.ClientNetworkLogic.Theme;
 
 namespace BobaShop.AdminApp.Forms.Auth;
 
-/// <summary>
-/// Màn đăng nhập của AdminApp. Chỉ tài khoản có vai trò Admin mới vào được;
-/// tài khoản khách hàng đăng nhập đúng mật khẩu vẫn bị từ chối.
-/// Giao diện dựng bằng code, dùng chung Theme và control với CustomerApp.
-/// </summary>
 [DesignerCategory("Code")]
 public class AdminLoginForm : Form
 {
-    private const int WindowWidth = 440;
+    private const int WindowWidth = 900;
     private const int WindowHeight = 560;
-    private const int ContentWidthAt100 = 320;
-
-    // Chữ trong Label lùi vào so với mép control. Hai số này kéo nhãn ra cho thẳng mép ô nhập.
-    private const int TitleTextInset = 10;
-    private const int LabelTextInset = 4;
+    private const int LeftPanelWidth = 380;
+    private const int FormContentWidth = 340;
 
     private readonly IAdminAuthService _authService;
 
-    private readonly FlowLayoutPanel _flpStack;
+    private readonly Panel _pnlBrand;
+    private readonly Panel _pnlRight;
+    private readonly Panel _pnlCard;
     private readonly TextField _txtEmail;
     private readonly TextField _txtPassword;
     private readonly Label _lblEmailError;
@@ -49,135 +44,313 @@ public class AdminLoginForm : Form
         ForeColor = AppColors.TextPrimary;
         Font = AppFonts.Body;
 
-        var contentWidth = UiScale.Px(ContentWidthAt100);
-        var titleInset = UiScale.Px(TitleTextInset);
-        var labelInset = UiScale.Px(LabelTextInset);
-
-        _flpStack = new FlowLayoutPanel
+        // 1. Cột trái: Banner thương hiệu (vẽ đồ họa GDI+ trực tiếp)
+        _pnlBrand = new Panel
         {
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Left,
+            Width = UiScale.Px(LeftPanelWidth),
+            BackColor = AppColors.Primary,
+        };
+        _pnlBrand.Paint += PnlBrand_Paint;
+
+        // 2. Cột phải: Vùng chứa form đăng nhập
+        _pnlRight = new Panel
+        {
+            Dock = DockStyle.Fill,
             BackColor = AppColors.Background,
-            Padding = new Padding(titleInset, 0, 0, 0),
         };
 
-        _flpStack.Controls.Add(new Label
+        _pnlCard = new Panel
+        {
+            Size = new Size(UiScale.Px(FormContentWidth + 64), UiScale.Px(430)),
+            BackColor = AppColors.Surface,
+        };
+        _pnlCard.Paint += PnlCard_Paint;
+
+        int padX = UiScale.Px(32);
+        int fieldW = UiScale.Px(FormContentWidth);
+        int y = UiScale.Px(32);
+
+        var lblBadge = new Label
         {
             AutoSize = true,
-            Font = AppFonts.Brand,
+            Font = new Font(AppFonts.Caption.FontFamily, AppFonts.Caption.Size, FontStyle.Bold),
             ForeColor = AppColors.Primary,
-            Text = "BobaShop",
-            Margin = new Padding(-titleInset, 0, 0, UiScale.Px(AppSpacing.Spacing16)),
+            BackColor = Color.FromArgb(232, 245, 233),
+            Padding = new Padding(UiScale.Px(8), UiScale.Px(4), UiScale.Px(8), UiScale.Px(4)),
+            Text = "HỆ THỐNG QUẢN TRỊ",
+            Location = new Point(padX, y),
             UseMnemonic = false,
-        });
-        _flpStack.Controls.Add(new Label
+        };
+        _pnlCard.Controls.Add(lblBadge);
+        y += lblBadge.PreferredHeight + UiScale.Px(14);
+
+        var lblTitle = new Label
         {
             AutoSize = true,
-            MaximumSize = new Size(contentWidth + titleInset, 0),
             Font = AppFonts.Title,
             ForeColor = AppColors.TextPrimary,
-            Text = "Đăng nhập quản trị",
-            Margin = new Padding(-titleInset, 0, 0, 0),
+            Text = "Đăng nhập quản lý",
+            Location = new Point(padX - UiScale.Px(2), y),
             UseMnemonic = false,
-        });
-        _flpStack.Controls.Add(new Label
+        };
+        _pnlCard.Controls.Add(lblTitle);
+        y += lblTitle.PreferredHeight + UiScale.Px(4);
+
+        var lblSub = new Label
         {
             AutoSize = true,
-            MaximumSize = new Size(contentWidth + labelInset, 0),
+            Font = AppFonts.Body,
             ForeColor = AppColors.TextSecondary,
-            Text = "Dành cho tài khoản quản lý cửa hàng",
-            Margin = new Padding(-labelInset, 0, 0, UiScale.Px(AppSpacing.Spacing16)),
+            Text = "Vui lòng sử dụng tài khoản quản trị viên được cấp quyền",
+            Location = new Point(padX, y),
             UseMnemonic = false,
-        });
+        };
+        _pnlCard.Controls.Add(lblSub);
+        y += lblSub.PreferredHeight + UiScale.Px(24);
 
-        _txtEmail = AddField("Email", "ten@email.com", false, contentWidth, out _lblEmailError);
+        // Trường Email
+        _txtEmail = CreateField(_pnlCard, "Email quản trị", "admin@bobashop.vn", false, padX, fieldW, ref y, out _lblEmailError);
         _txtEmail.MaxLength = Validator.EmailMaxLength;
-        _txtPassword = AddField("Mật khẩu", "Nhập mật khẩu", true, contentWidth, out _lblPasswordError);
 
+        // Trường Mật khẩu
+        _txtPassword = CreateField(_pnlCard, "Mật khẩu", "Nhập mật khẩu của bạn", true, padX, fieldW, ref y, out _lblPasswordError);
+
+        // Checkbox hiện mật khẩu
         _chkShowPassword = new CheckBox
         {
             AutoSize = true,
-            Text = "Hiện mật khẩu",
-            Margin = new Padding(0, 0, 0, UiScale.Px(AppSpacing.Spacing8)),
+            Text = "Hiển thị mật khẩu",
+            ForeColor = AppColors.TextSecondary,
+            Location = new Point(padX, y),
+            Cursor = Cursors.Hand,
             UseMnemonic = false,
         };
-        _flpStack.Controls.Add(_chkShowPassword);
+        _pnlCard.Controls.Add(_chkShowPassword);
+        y += _chkShowPassword.PreferredSize.Height + UiScale.Px(10);
 
+        // Nhãn báo lỗi tổng (sai mật khẩu / không có quyền Admin)
         _lblError = new Label
         {
-            AutoSize = true,
-            MinimumSize = new Size(contentWidth + labelInset, UiScale.Px(20)),
-            MaximumSize = new Size(contentWidth + labelInset, 0),
+            AutoSize = false,
+            Size = new Size(fieldW, UiScale.Px(24)),
+            Location = new Point(padX, y),
             Font = AppFonts.Caption,
             ForeColor = AppColors.Error,
-            Margin = new Padding(-labelInset, 0, 0, UiScale.Px(AppSpacing.Spacing4)),
+            TextAlign = ContentAlignment.MiddleLeft,
             UseMnemonic = false,
         };
-        _flpStack.Controls.Add(_lblError);
+        _pnlCard.Controls.Add(_lblError);
+        y += _lblError.Height + UiScale.Px(8);
 
+        // Nút Đăng nhập
         _btnLogin = new PrimaryButton
         {
-            Size = new Size(contentWidth, UiScale.Px(AppSpacing.ButtonHeight)),
-            Text = "Đăng nhập",
-            Margin = new Padding(0, UiScale.Px(AppSpacing.Spacing4), 0, 0),
+            Size = new Size(fieldW, UiScale.Px(AppSpacing.ButtonHeight + 4)),
+            Location = new Point(padX, y),
+            Text = "Đăng nhập vào hệ thống",
         };
-        _flpStack.Controls.Add(_btnLogin);
+        _pnlCard.Controls.Add(_btnLogin);
+        y += _btnLogin.Height + UiScale.Px(32);
 
-        Controls.Add(_flpStack);
+        _pnlCard.Height = y;
+        _pnlRight.Controls.Add(_pnlCard);
+
+        Controls.Add(_pnlRight);
+        Controls.Add(_pnlBrand);
+
         ResumeLayout(true);
 
         AcceptButton = _btnLogin;
-        _flpStack.SizeChanged += (_, _) => CenterStack();
+        _pnlRight.Resize += (_, _) => CenterCard();
         _txtEmail.TextChanged += (_, _) => ClearFieldError(_txtEmail, _lblEmailError);
         _txtPassword.TextChanged += (_, _) => ClearFieldError(_txtPassword, _lblPasswordError);
         _chkShowPassword.CheckedChanged += (_, _) => _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
         _btnLogin.Click += BtnLogin_Click;
 
-        CenterStack();
+        CenterCard();
     }
 
-    /// <summary>Kết quả đăng nhập thành công. Null nếu người dùng đóng cửa sổ mà chưa đăng nhập.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public AdminLoginResult? Result { get; private set; }
 
-    /// <summary>Thêm một ô nhập gồm nhãn, ô nhập và dòng báo lỗi bên dưới.</summary>
-    private TextField AddField(string label, string placeholder, bool isPassword, int width, out Label lblError)
+    private static TextField CreateField(
+        Panel parent,
+        string labelText,
+        string placeholder,
+        bool isPassword,
+        int x,
+        int width,
+        ref int y,
+        out Label lblError)
     {
-        var labelInset = UiScale.Px(LabelTextInset);
-
-        _flpStack.Controls.Add(new Label
+        var lbl = new Label
         {
             AutoSize = true,
             Font = AppFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
-            Text = label,
-            Margin = new Padding(-labelInset, 0, 0, UiScale.Px(AppSpacing.Spacing4)),
+            Text = labelText,
+            Location = new Point(x, y),
             UseMnemonic = false,
-        });
+        };
+        parent.Controls.Add(lbl);
+        y += lbl.PreferredHeight + UiScale.Px(6);
 
         var field = new TextField
         {
             Size = new Size(width, UiScale.Px(AppSpacing.InputHeight)),
+            Location = new Point(x, y),
             PlaceholderText = placeholder,
             UseSystemPasswordChar = isPassword,
-            Margin = new Padding(0, 0, 0, UiScale.Px(2)),
         };
-        _flpStack.Controls.Add(field);
+        parent.Controls.Add(field);
+        y += field.Height + UiScale.Px(3);
 
         lblError = new Label
         {
-            AutoSize = true,
-            MinimumSize = new Size(width + labelInset, UiScale.Px(20)),
-            MaximumSize = new Size(width + labelInset, 0),
+            AutoSize = false,
+            Size = new Size(width, UiScale.Px(18)),
+            Location = new Point(x, y),
             Font = AppFonts.Caption,
             ForeColor = AppColors.Error,
-            Margin = new Padding(-labelInset, 0, 0, UiScale.Px(AppSpacing.Spacing4)),
             UseMnemonic = false,
         };
-        _flpStack.Controls.Add(lblError);
+        parent.Controls.Add(lblError);
+        y += lblError.Height + UiScale.Px(6);
+
         return field;
+    }
+
+    private void PnlBrand_Paint(object? sender, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+        int w = _pnlBrand.Width;
+        int h = _pnlBrand.Height;
+
+        // Nền gradient từ AppColors.Primary sang tông xanh đậm hơn
+        Color topColor = AppColors.Primary;
+        Color bottomColor = Color.FromArgb(
+            Math.Max(0, AppColors.Primary.R - 28),
+            Math.Max(0, AppColors.Primary.G - 35),
+            Math.Max(0, AppColors.Primary.B - 28));
+
+        using (var brush = new LinearGradientBrush(new Rectangle(0, 0, w, h), topColor, bottomColor, 135f))
+        {
+            g.FillRectangle(brush, 0, 0, w, h);
+        }
+
+        // Các vòng tròn trang trí mờ ở nền
+        using (var circleBrush = new SolidBrush(Color.FromArgb(22, 255, 255, 255)))
+        {
+            g.FillEllipse(circleBrush, -UiScale.Px(60), -UiScale.Px(60), UiScale.Px(220), UiScale.Px(220));
+            g.FillEllipse(circleBrush, w - UiScale.Px(150), h - UiScale.Px(150), UiScale.Px(240), UiScale.Px(240));
+            g.FillEllipse(circleBrush, UiScale.Px(210), UiScale.Px(120), UiScale.Px(90), UiScale.Px(90));
+        }
+
+        int leftMargin = UiScale.Px(36);
+        int curY = UiScale.Px(54);
+
+        // Vẽ biểu tượng ly trà sữa cách điệu
+        int iconBox = UiScale.Px(64);
+        using (var boxBrush = new SolidBrush(Color.FromArgb(38, 255, 255, 255)))
+        using (var boxPath = CreateRoundedRect(new Rectangle(leftMargin, curY, iconBox, iconBox), UiScale.Px(16)))
+        {
+            g.FillPath(boxBrush, boxPath);
+        }
+
+        using (var pen = new Pen(Color.White, 2.5f))
+        {
+            int cx = leftMargin + iconBox / 2;
+            int cy = curY + iconBox / 2;
+            // Ống hút
+            g.DrawLine(pen, cx + 4, cy - 18, cx + 10, cy - 26);
+            // Nắp & thân ly
+            g.DrawLine(pen, cx - 13, cy - 12, cx + 13, cy - 12);
+            g.DrawPolygon(pen, new[]
+            {
+                new Point(cx - 11, cy - 12),
+                new Point(cx + 11, cy - 12),
+                new Point(cx + 8, cy + 16),
+                new Point(cx - 8, cy + 16)
+            });
+            // Trân châu dưới đáy ly
+            using var pearlBrush = new SolidBrush(Color.White);
+            g.FillEllipse(pearlBrush, cx - 5, cy + 7, 4, 4);
+            g.FillEllipse(pearlBrush, cx + 1, cy + 8, 4, 4);
+            g.FillEllipse(pearlBrush, cx - 2, cy + 3, 4, 4);
+        }
+
+        curY += iconBox + UiScale.Px(24);
+
+        // Tên thương hiệu
+        using (var brandFont = new Font(AppFonts.Brand.FontFamily, 26f, FontStyle.Bold))
+        using (var whiteBrush = new SolidBrush(Color.White))
+        {
+            g.DrawString("BobaShop", brandFont, whiteBrush, leftMargin - UiScale.Px(2), curY);
+            curY += UiScale.Px(46);
+        }
+
+        using (var subFont = new Font(AppFonts.Body.FontFamily, 11.5f, FontStyle.Regular))
+        using (var softWhite = new SolidBrush(Color.FromArgb(230, 255, 255, 255)))
+        {
+            var descRect = new RectangleF(leftMargin, curY, w - leftMargin * 2, UiScale.Px(64));
+            g.DrawString("Cổng điều hành cửa hàng trà sữa.\nTheo dõi đơn hàng, pha chế và vận hành theo thời gian thực.", subFont, softWhite, descRect);
+            curY += UiScale.Px(82);
+        }
+
+        // Đường kẻ phân cách mảnh
+        using (var linePen = new Pen(Color.FromArgb(60, 255, 255, 255), 1f))
+        {
+            g.DrawLine(linePen, leftMargin, curY, w - leftMargin, curY);
+            curY += UiScale.Px(24);
+        }
+
+        // Danh sách tính năng quản trị
+        string[] features =
+        {
+            "✓  Tiếp nhận & cập nhật trạng thái đơn",
+            "✓  Kiểm soát chi tiết topping, đường, đá",
+            "✓  Quản lý thực đơn & khuyến mãi"
+        };
+
+        using var featFont = new Font(AppFonts.Body.FontFamily, 10.5f, FontStyle.Regular);
+        using var featBrush = new SolidBrush(Color.FromArgb(245, 255, 255, 255));
+        foreach (var item in features)
+        {
+            g.DrawString(item, featFont, featBrush, leftMargin, curY);
+            curY += UiScale.Px(32);
+        }
+
+        // Footer nhỏ dưới cùng
+        using var footFont = new Font(AppFonts.Caption.FontFamily, 9f, FontStyle.Regular);
+        using var footBrush = new SolidBrush(Color.FromArgb(180, 255, 255, 255));
+        g.DrawString("© 2026 BobaShop Management System", footFont, footBrush, leftMargin, h - UiScale.Px(36));
+    }
+
+    private void PnlCard_Paint(object? sender, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        var rect = new Rectangle(0, 0, _pnlCard.Width - 1, _pnlCard.Height - 1);
+        using var path = CreateRoundedRect(rect, UiScale.Px(14));
+        using var borderPen = new Pen(AppColors.Divider, 1f);
+        g.DrawPath(borderPen, path);
+    }
+
+    private static GraphicsPath CreateRoundedRect(Rectangle bounds, int radius)
+    {
+        int d = radius * 2;
+        var path = new GraphicsPath();
+        path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+        path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     private async void BtnLogin_Click(object? sender, EventArgs e)
@@ -207,10 +380,7 @@ public class AdminLoginForm : Form
         try
         {
             var result = await _authService.LoginAsync(email, password);
-            if (IsDisposed)
-            {
-                return;
-            }
+            if (IsDisposed) return;
 
             if (!result.Success)
             {
@@ -254,17 +424,17 @@ public class AdminLoginForm : Form
     private void SetBusy(bool busy)
     {
         _btnLogin.Enabled = !busy;
-        _btnLogin.Text = busy ? "Đang đăng nhập..." : "Đăng nhập";
+        _btnLogin.Text = busy ? "Đang xác thực..." : "Đăng nhập vào hệ thống";
         _txtEmail.Enabled = !busy;
         _txtPassword.Enabled = !busy;
         _chkShowPassword.Enabled = !busy;
         UseWaitCursor = busy;
     }
 
-    private void CenterStack()
+    private void CenterCard()
     {
-        var x = Math.Max(0, (ClientSize.Width - _flpStack.Width) / 2);
-        var y = Math.Max(0, (ClientSize.Height - _flpStack.Height) / 2);
-        _flpStack.Location = new Point(x, y);
+        var x = Math.Max(0, (_pnlRight.ClientSize.Width - _pnlCard.Width) / 2);
+        var y = Math.Max(0, (_pnlRight.ClientSize.Height - _pnlCard.Height) / 2);
+        _pnlCard.Location = new Point(x, y);
     }
 }
