@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using BobaShop.AdminApp.Forms.Menu;
 using BobaShop.AdminApp.Forms.Orders;
+using BobaShop.AdminApp.Forms.Reports;
 using BobaShop.AdminApp.Forms.Tables;
 using BobaShop.AdminApp.Services;
 
@@ -14,6 +15,7 @@ namespace BobaShop.AdminApp.Forms.Main
         private Form? _activeChildForm;
         private LinkLabel lnkMenu = null!;
         private LinkLabel lnkTables = null!;
+        private LinkLabel lnkReports = null!;
 
         public AdminMainForm()
         {
@@ -67,6 +69,20 @@ namespace BobaShop.AdminApp.Forms.Main
                 Cursor = Cursors.Hand
             };
             pnlHeader.Controls.Add(lnkTables);
+
+            lnkReports = new LinkLabel
+            {
+                AutoSize = true,
+                Font = lnkOrders.Font,
+                LinkColor = lnkOrders.LinkColor,
+                ActiveLinkColor = lnkOrders.ActiveLinkColor,
+                VisitedLinkColor = lnkOrders.VisitedLinkColor,
+                LinkBehavior = lnkOrders.LinkBehavior,
+                Text = "Báo cáo doanh thu",
+                Location = new Point(lnkTables.Right + 32, lnkOrders.Top),
+                Cursor = Cursors.Hand
+            };
+            pnlHeader.Controls.Add(lnkReports);
         }
 
         private void BindEvents()
@@ -83,6 +99,7 @@ namespace BobaShop.AdminApp.Forms.Main
             lnkOrders.LinkClicked += (_, _) => OpenOrdersView();
             lnkMenu.LinkClicked += (_, _) => OpenMenuView();
             lnkTables.LinkClicked += (_, _) => OpenTablesView();
+            lnkReports.LinkClicked += (_, _) => OpenReportsView();
 
             lnkLogout.LinkClicked += (_, _) =>
             {
@@ -113,6 +130,12 @@ namespace BobaShop.AdminApp.Forms.Main
         {
             if (_activeChildForm is AdminTablesForm) return;
             OpenChildForm(new AdminTablesForm(ResolveToken()));
+        }
+
+        private void OpenReportsView()
+        {
+            if (_activeChildForm is AdminReportsForm) return;
+            OpenChildForm(new AdminReportsForm(ResolveToken()));
         }
 
         private void OpenChildForm(Form childForm)
