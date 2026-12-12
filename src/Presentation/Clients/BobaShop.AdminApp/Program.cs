@@ -1,11 +1,8 @@
-using BobaShop.AdminApp.Forms;
+using BobaShop.AdminApp.Forms.Auth;
 using BobaShop.AdminApp.Forms.Main;
 using BobaShop.AdminApp.Services;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Helpers;
-using BobaShop.AdminApp.Forms.Auth;
-namespace BobaShop.AdminApp;
-
 static class Program
 {
     private const string ApiArgumentName = "--api";

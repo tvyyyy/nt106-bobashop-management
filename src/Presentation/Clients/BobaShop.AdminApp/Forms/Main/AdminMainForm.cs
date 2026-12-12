@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using BobaShop.AdminApp.Forms.Menu;
 using BobaShop.AdminApp.Forms.Orders;
+using BobaShop.AdminApp.Forms.Tables;
 using BobaShop.AdminApp.Services;
 
 namespace BobaShop.AdminApp.Forms.Main
@@ -10,10 +12,13 @@ namespace BobaShop.AdminApp.Forms.Main
     {
         private readonly AdminLoginResult? _session;
         private Form? _activeChildForm;
+        private LinkLabel lnkMenu = null!;
+        private LinkLabel lnkTables = null!;
 
         public AdminMainForm()
         {
             InitializeComponent();
+            AddMenuNavLink();
             BindEvents();
         }
 
@@ -27,11 +32,42 @@ namespace BobaShop.AdminApp.Forms.Main
             }
             LayoutAccountRight();
 
-            // Mở mặc định màn hình Quản lý đơn hàng ngay khi vào AdminMainForm
+            // Mở mặc định màn hình Quản lý đơn hàng
             OpenOrdersView();
         }
 
         public bool LoggedOut { get; private set; }
+
+        private void AddMenuNavLink()
+        {
+            lnkMenu = new LinkLabel
+            {
+                AutoSize = true,
+                Font = lnkOrders.Font,
+                LinkColor = lnkOrders.LinkColor,
+                ActiveLinkColor = lnkOrders.ActiveLinkColor,
+                VisitedLinkColor = lnkOrders.VisitedLinkColor,
+                LinkBehavior = lnkOrders.LinkBehavior,
+                Text = "Quản lý Menu & Topping",
+                Location = new Point(lnkOrders.Right + 32, lnkOrders.Top),
+                Cursor = Cursors.Hand
+            };
+            pnlHeader.Controls.Add(lnkMenu);
+
+            lnkTables = new LinkLabel
+            {
+                AutoSize = true,
+                Font = lnkOrders.Font,
+                LinkColor = lnkOrders.LinkColor,
+                ActiveLinkColor = lnkOrders.ActiveLinkColor,
+                VisitedLinkColor = lnkOrders.VisitedLinkColor,
+                LinkBehavior = lnkOrders.LinkBehavior,
+                Text = "Quản lý Bàn",
+                Location = new Point(lnkMenu.Right + 32, lnkOrders.Top),
+                Cursor = Cursors.Hand
+            };
+            pnlHeader.Controls.Add(lnkTables);
+        }
 
         private void BindEvents()
         {
@@ -45,6 +81,8 @@ namespace BobaShop.AdminApp.Forms.Main
             pnlHeader.Resize += (_, _) => LayoutAccountRight();
 
             lnkOrders.LinkClicked += (_, _) => OpenOrdersView();
+            lnkMenu.LinkClicked += (_, _) => OpenMenuView();
+            lnkTables.LinkClicked += (_, _) => OpenTablesView();
 
             lnkLogout.LinkClicked += (_, _) =>
             {
@@ -55,30 +93,41 @@ namespace BobaShop.AdminApp.Forms.Main
             LayoutAccountRight();
         }
 
+        private string? ResolveToken() =>
+            _session?.GetType().GetProperty("Token")?.GetValue(_session) as string
+            ?? _session?.GetType().GetProperty("AccessToken")?.GetValue(_session) as string;
+
         private void OpenOrdersView()
         {
             if (_activeChildForm is AdminOrdersForm) return;
+            OpenChildForm(new AdminOrdersForm(ResolveToken()));
+        }
 
+        private void OpenMenuView()
+        {
+            if (_activeChildForm is AdminMenuForm) return;
+            OpenChildForm(new AdminMenuForm(ResolveToken()));
+        }
+
+        private void OpenTablesView()
+        {
+            if (_activeChildForm is AdminTablesForm) return;
+            OpenChildForm(new AdminTablesForm(ResolveToken()));
+        }
+
+        private void OpenChildForm(Form childForm)
+        {
             _activeChildForm?.Close();
             _activeChildForm?.Dispose();
 
-            // Lấy token từ _session (hỗ trợ cả Token hoặc AccessToken)
-            string? token = _session?.GetType().GetProperty("Token")?.GetValue(_session) as string
-                         ?? _session?.GetType().GetProperty("AccessToken")?.GetValue(_session) as string;
+            childForm.TopLevel = false;
+            childForm.FormBorderStyle = FormBorderStyle.None;
+            childForm.Dock = DockStyle.Fill;
 
-            var ordersForm = new AdminOrdersForm(token)
-            {
-                TopLevel = false,
-                FormBorderStyle = FormBorderStyle.None,
-                Dock = DockStyle.Fill
-            };
-
-            // Nếu trong Designer bạn đặt tên vùng chứa là pnlContent thì dùng pnlContent.Controls
-            // Nếu chưa tạo Panel riêng, có thể add thẳng vào this.Controls (nhớ BringToFront)
-            pnlContent.Controls.Clear();
-            pnlContent.Controls.Add(ordersForm);
-            ordersForm.Show();
-            _activeChildForm = ordersForm;
+            Controls.Add(childForm);
+            childForm.BringToFront();
+            childForm.Show();
+            _activeChildForm = childForm;
         }
 
         private void LayoutAccountRight()
