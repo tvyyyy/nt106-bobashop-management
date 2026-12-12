@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Helpers;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace BobaShop.AdminApp.Forms.Orders
 {
@@ -45,6 +46,7 @@ namespace BobaShop.AdminApp.Forms.Orders
             List<AdminOrderItemDto>? Items = null);
 
         private readonly string _accessToken;
+        private HubConnection? _hubConnection;
         private List<AdminOrderDto> _allOrders = new();
         private AdminOrderDto? _selectedOrder;
 
@@ -112,7 +114,8 @@ namespace BobaShop.AdminApp.Forms.Orders
                     c.Width = flpOrderItems.ClientSize.Width;
             };
 
-            Shown += async (_, _) =>
+            // Dùng Load để chạy được cả khi mở độc lập lẫn khi nhúng vào AdminMainForm
+            Load += async (_, _) =>
             {
                 var spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.FromArgb(245, 246, 248) };
                 pnlRightColumn.Controls.Add(spacer);
@@ -124,7 +127,58 @@ namespace BobaShop.AdminApp.Forms.Orders
                 ApplyRoundRegion(btnCancelOrder, 10);
 
                 await LoadOrdersAsync();
+                await InitSignalRAsync();
             };
+
+            FormClosing += async (_, _) =>
+            {
+                if (_hubConnection is not null)
+                {
+                    await _hubConnection.DisposeAsync();
+                    _hubConnection = null;
+                }
+            };
+        }
+
+        private async Task InitSignalRAsync()
+        {
+            try
+            {
+                _hubConnection = new HubConnectionBuilder()
+                    .WithUrl("http://localhost:5227/hubs/orders", options =>
+                    {
+                        var token = ResolveToken();
+                        if (!string.IsNullOrWhiteSpace(token))
+                        {
+                            options.AccessTokenProvider = () => Task.FromResult<string?>(token);
+                        }
+                    })
+                    .WithAutomaticReconnect()
+                    .Build();
+
+                _hubConnection.On<object>("OrderCreated", _ => RefreshFromSignalR());
+                _hubConnection.On<object>("OrderStatusUpdated", _ => RefreshFromSignalR());
+                _hubConnection.On<object>("NewOrderReceived", _ => RefreshFromSignalR());
+
+                await _hubConnection.StartAsync();
+            }
+            catch
+            {
+                // Nếu WebAPI chưa chạy SignalR Hub thì vẫn thao tác bình thường qua nút Làm mới
+            }
+        }
+
+        private void RefreshFromSignalR()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                Invoke(new Action(() => _ = LoadOrdersAsync()));
+            }
+            else
+            {
+                _ = LoadOrdersAsync();
+            }
         }
 
         private async Task LoadOrdersAsync()
@@ -139,19 +193,21 @@ namespace BobaShop.AdminApp.Forms.Orders
                 {
                     var body = await res.Content.ReadAsStringAsync();
                     var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    var apiOrders = JsonSerializer.Deserialize<List<AdminOrderDto>>(body, opts) ?? new();
-                    if (apiOrders.Count > 0)
+                    _allOrders = JsonSerializer.Deserialize<List<AdminOrderDto>>(body, opts) ?? new();
+
+                    RenderOrderList();
+                    if (_allOrders.Count > 0)
                     {
-                        _allOrders = apiOrders;
-                        RenderOrderList();
-                        SelectOrder(_allOrders[0]);
-                        return;
+                        SelectOrder(_selectedOrder is not null
+                            ? _allOrders.FirstOrDefault(x => x.OrderId == _selectedOrder.OrderId) ?? _allOrders[0]
+                            : _allOrders[0]);
                     }
+                    return;
                 }
             }
             catch
             {
-                // Fallback sang dữ liệu mẫu để xem và test UI ngay
+                // Fallback sang dữ liệu mẫu khi chưa bật WebAPI
             }
             finally
             {
@@ -315,7 +371,6 @@ namespace BobaShop.AdminApp.Forms.Orders
             lblOrderMeta.Text = $"Hình thức: {typeStr}   •   Thanh toán: {order.PaymentMethod} ({payStr})" +
                                 (string.IsNullOrWhiteSpace(order.CancelReason) ? "" : $"   •   Lý do hủy: {order.CancelReason}");
 
-            // Đổ danh sách món
             flpOrderItems.SuspendLayout();
             flpOrderItems.Controls.Clear();
             int itemW = flpOrderItems.ClientSize.Width;
@@ -326,7 +381,6 @@ namespace BobaShop.AdminApp.Forms.Orders
             }
             flpOrderItems.ResumeLayout(true);
 
-            // Cập nhật nút thao tác theo trạng thái hợp lệ (Pending -> Preparing -> Completed)
             switch (order.Status.Trim().ToLowerInvariant())
             {
                 case "pending":
@@ -446,7 +500,6 @@ namespace BobaShop.AdminApp.Forms.Orders
             }
             catch { }
 
-            // Cập nhật trực tiếp trên dữ liệu mẫu khi chạy UI độc lập
             int idx = _allOrders.FindIndex(x => x.OrderId == _selectedOrder.OrderId);
             if (idx >= 0)
             {
@@ -460,7 +513,7 @@ namespace BobaShop.AdminApp.Forms.Orders
             if (_selectedOrder is null) return;
 
             string? reason = PromptCancelReason(_selectedOrder.OrderId);
-            if (reason is null) return; // Bấm Hủy bỏ trên dialog
+            if (reason is null) return;
 
             try
             {
@@ -498,8 +551,6 @@ namespace BobaShop.AdminApp.Forms.Orders
                 MinimizeBox = false,
                 BackColor = Color.White
             };
-
-
 
             var lbl = new Label
             {
@@ -619,16 +670,17 @@ namespace BobaShop.AdminApp.Forms.Orders
             return path;
         }
 
+        private string? ResolveToken()
+        {
+            if (!string.IsNullOrWhiteSpace(_accessToken)) return _accessToken;
+            var current = SessionManager.Current;
+            return current.GetType().GetProperty("Token")?.GetValue(current) as string
+                ?? current.GetType().GetProperty("AccessToken")?.GetValue(current) as string;
+        }
+
         private void AttachAuthHeader(HttpRequestMessage request)
         {
-            var token = _accessToken;
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                var current = SessionManager.Current;
-                token = current.GetType().GetProperty("Token")?.GetValue(current) as string
-                     ?? current.GetType().GetProperty("AccessToken")?.GetValue(current) as string;
-            }
-
+            var token = ResolveToken();
             if (!string.IsNullOrWhiteSpace(token))
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
