@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Helpers;
+using Microsoft.AspNetCore.SignalR.Client;
 
 namespace BobaShop.CustomerApp.Forms
 {
@@ -45,6 +46,7 @@ namespace BobaShop.CustomerApp.Forms
             List<OrderDrinkItem>? Items = null);
 
         private readonly string _accessToken;
+        private HubConnection? _hubConnection;
         private List<CustomerOrderDto> _allOrders = new();
         private CustomerOrderDto? _selectedOrder;
 
@@ -59,34 +61,28 @@ namespace BobaShop.CustomerApp.Forms
 
         private void SetupCardStyling()
         {
-            // Viền mảnh dưới thanh tiêu đề
             pnlHeader.Paint += (_, e) =>
             {
                 using var pen = new Pen(Color.FromArgb(228, 231, 236));
                 e.Graphics.DrawLine(pen, 0, pnlHeader.Height - 1, pnlHeader.Width, pnlHeader.Height - 1);
             };
 
-            // Viền bo góc cho các card
             ApplyCardBorder(pnlLeftCard, 12);
             ApplyCardBorder(pnlSummaryCard, 12);
             ApplyCardBorder(pnlItemsCard, 12);
 
-            // Chừa khoảng trống dưới cùng cho danh sách đơn cột trái
             flpOrders.Padding = new Padding(0, 2, 0, 14);
 
-            // Bo góc cho badge trạng thái & 2 nút ở đáy
             ApplyRoundRegion(lblStatusBadge, 14);
             ApplyRoundRegion(btnRefresh, 10);
             ApplyRoundRegion(btnCancelOrder, 10);
 
-            // Đường kẻ dưới tiêu đề "Chi tiết đơn hàng"
             lblItemsHeader.Paint += (_, e) =>
             {
                 using var pen = new Pen(Color.FromArgb(232, 235, 240));
                 e.Graphics.DrawLine(pen, 0, lblItemsHeader.Height - 1, lblItemsHeader.Width, lblItemsHeader.Height - 1);
             };
 
-            // Đường kẻ dưới ô tìm kiếm
             pnlSearchWrap.Paint += (_, e) =>
             {
                 using var pen = new Pen(Color.FromArgb(235, 237, 242));
@@ -116,7 +112,6 @@ namespace BobaShop.CustomerApp.Forms
 
             Shown += async (_, _) =>
             {
-                // Tạo khoảng trống 10px giữa pnlSummaryCard và pnlItemsCard
                 var spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.FromArgb(245, 246, 248) };
                 pnlRightColumn.Controls.Add(spacer);
                 pnlRightColumn.Controls.SetChildIndex(spacer, 1);
@@ -126,7 +121,57 @@ namespace BobaShop.CustomerApp.Forms
                 ApplyRoundRegion(btnCancelOrder, 10);
 
                 await LoadOrdersAsync();
+                await InitSignalRAsync();
             };
+
+            FormClosing += async (_, _) =>
+            {
+                if (_hubConnection is not null)
+                {
+                    await _hubConnection.DisposeAsync();
+                    _hubConnection = null;
+                }
+            };
+        }
+
+        private async Task InitSignalRAsync()
+        {
+            try
+            {
+                _hubConnection = new HubConnectionBuilder()
+                    .WithUrl("http://localhost:5227/hubs/orders", options =>
+                    {
+                        var token = ResolveToken();
+                        if (!string.IsNullOrWhiteSpace(token))
+                        {
+                            options.AccessTokenProvider = () => Task.FromResult<string?>(token);
+                        }
+                    })
+                    .WithAutomaticReconnect()
+                    .Build();
+
+                _hubConnection.On<object>("OrderStatusUpdated", _ => RefreshFromSignalR());
+                _hubConnection.On<object>("OrderUpdated", _ => RefreshFromSignalR());
+
+                await _hubConnection.StartAsync();
+            }
+            catch
+            {
+                // Nếu WebAPI chưa bật SignalR Hub thì vẫn dùng nút Làm mới bình thường
+            }
+        }
+
+        private void RefreshFromSignalR()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                Invoke(new Action(() => _ = LoadOrdersAsync()));
+            }
+            else
+            {
+                _ = LoadOrdersAsync();
+            }
         }
 
         private async Task LoadOrdersAsync()
@@ -142,20 +187,26 @@ namespace BobaShop.CustomerApp.Forms
                 {
                     var body = await res.Content.ReadAsStringAsync();
                     var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    var apiOrders = JsonSerializer.Deserialize<List<CustomerOrderDto>>(body, opts) ?? new();
+                    _allOrders = JsonSerializer.Deserialize<List<CustomerOrderDto>>(body, opts) ?? new();
 
-                    if (apiOrders.Count > 0)
+                    RenderOrderList();
+                    if (_allOrders.Count > 0)
                     {
-                        _allOrders = apiOrders;
-                        RenderOrderList();
-                        SelectOrder(_allOrders[0]);
-                        return;
+                        var target = _selectedOrder is not null
+                            ? _allOrders.FirstOrDefault(o => o.OrderId == _selectedOrder.OrderId) ?? _allOrders[0]
+                            : _allOrders[0];
+                        SelectOrder(target);
                     }
+                    else
+                    {
+                        ClearOrderDetail();
+                    }
+                    return;
                 }
             }
             catch
             {
-                // Fallback sang dữ liệu mẫu khi chưa bật Backend
+                // Chỉ fallback sang dữ liệu mẫu khi không kết nối được WebAPI
             }
             finally
             {
@@ -167,6 +218,21 @@ namespace BobaShop.CustomerApp.Forms
             if (_allOrders.Count > 0) SelectOrder(_allOrders[0]);
         }
 
+        private void ClearOrderDetail()
+        {
+            _selectedOrder = null;
+            lblOrderIdValue.Text = "--";
+            lblOrderDateValue.Text = "--";
+            lblTotalValue.Text = "0 ₫";
+            lblStatusBadge.Text = "Chưa có đơn";
+            lblStatusBadge.BackColor = Color.FromArgb(235, 235, 235);
+            lblStatusBadge.ForeColor = Color.FromArgb(90, 95, 102);
+
+            flpOrderItems.Controls.Clear();
+            btnCancelOrder.Enabled = false;
+            btnCancelOrder.BackColor = Color.FromArgb(200, 203, 210);
+        }
+
         private void RenderOrderList()
         {
             flpOrders.SuspendLayout();
@@ -176,6 +242,23 @@ namespace BobaShop.CustomerApp.Forms
             var filtered = string.IsNullOrEmpty(kw)
                 ? _allOrders
                 : _allOrders.Where(o => o.OrderId.ToString().Contains(kw, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (filtered.Count == 0)
+            {
+                var lblEmpty = new Label
+                {
+                    AutoSize = false,
+                    Size = new Size(Math.Max(220, flpOrders.ClientSize.Width - 20), 90),
+                    Font = new Font("Segoe UI", 9.8F, FontStyle.Italic),
+                    ForeColor = Color.FromArgb(120, 125, 132),
+                    Text = "Tài khoản này chưa có đơn hàng nào.",
+                    TextAlign = ContentAlignment.MiddleCenter,
+                    Margin = new Padding(10, 20, 10, 0)
+                };
+                flpOrders.Controls.Add(lblEmpty);
+                flpOrders.ResumeLayout(true);
+                return;
+            }
 
             int width = flpOrders.ClientSize.Width;
             foreach (var order in filtered)
@@ -194,7 +277,7 @@ namespace BobaShop.CustomerApp.Forms
             {
                 Size = new Size(Math.Max(220, width - 20), 76),
                 BackColor = isSelected ? Color.FromArgb(232, 245, 224) : Color.White,
-                Margin = new Padding(10, 14, 10, 0), // Các đơn cách nhau 14px theo chiều dọc
+                Margin = new Padding(10, 14, 10, 0),
                 Cursor = Cursors.Hand
             };
 
@@ -232,7 +315,7 @@ namespace BobaShop.CustomerApp.Forms
             var lblBadge = new Label
             {
                 AutoSize = false,
-                Size = new Size(134, 24), // Đủ rộng để hiện trọn chữ "Chờ xác nhận"
+                Size = new Size(134, 24),
                 BackColor = stBg,
                 ForeColor = stFg,
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
@@ -274,7 +357,6 @@ namespace BobaShop.CustomerApp.Forms
             var localTime = order.CreatedAt.Kind == DateTimeKind.Utc ? order.CreatedAt.ToLocalTime() : order.CreatedAt;
             var (stText, stBg, stFg) = GetStatusStyle(order.Status);
 
-            // 1. Cập nhật Card thông tin tóm tắt
             lblOrderIdValue.Text = $"#{order.OrderId}";
             lblOrderDateValue.Text = $"{localTime:dd/MM/yyyy HH:mm}";
             lblTotalValue.Text = Formatter.Currency(order.FinalAmount);
@@ -283,7 +365,6 @@ namespace BobaShop.CustomerApp.Forms
             lblStatusBadge.ForeColor = stFg;
             ApplyRoundRegion(lblStatusBadge, 14);
 
-            // 2. Cập nhật Card Chi tiết đơn hàng
             flpOrderItems.SuspendLayout();
             flpOrderItems.Controls.Clear();
 
@@ -309,9 +390,8 @@ namespace BobaShop.CustomerApp.Forms
             }
             flpOrderItems.ResumeLayout(true);
 
-            // 3. Trạng thái nút Hủy đơn (chỉ cho hủy khi Pending hoặc Preparing)
-            bool canCancel = order.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase)
-                          || order.Status.Equals("Preparing", StringComparison.OrdinalIgnoreCase);
+            // Theo quy định STT 20: chỉ cho phép khách hủy đơn khi trạng thái đang là Pending
+            bool canCancel = order.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase);
             btnCancelOrder.Enabled = canCancel;
             btnCancelOrder.BackColor = canCancel ? Color.FromArgb(235, 87, 78) : Color.FromArgb(200, 203, 210);
         }
@@ -554,16 +634,17 @@ namespace BobaShop.CustomerApp.Forms
             return path;
         }
 
+        private string? ResolveToken()
+        {
+            if (!string.IsNullOrWhiteSpace(_accessToken)) return _accessToken;
+            var current = SessionManager.Current;
+            return current.GetType().GetProperty("Token")?.GetValue(current) as string
+                ?? current.GetType().GetProperty("AccessToken")?.GetValue(current) as string;
+        }
+
         private void AttachAuthHeader(HttpRequestMessage request)
         {
-            var token = _accessToken;
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                var current = SessionManager.Current;
-                token = current.GetType().GetProperty("Token")?.GetValue(current) as string
-                     ?? current.GetType().GetProperty("AccessToken")?.GetValue(current) as string;
-            }
-
+            var token = ResolveToken();
             if (!string.IsNullOrWhiteSpace(token))
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
