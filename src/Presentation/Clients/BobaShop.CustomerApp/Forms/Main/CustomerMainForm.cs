@@ -12,6 +12,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace BobaShop.CustomerApp.Forms.Main;
@@ -26,6 +27,7 @@ public class CustomerMainForm : Form
     private const int ActiveIndicatorHeight = 3;
 
     private readonly LoginResult _session;
+    private readonly IMenuService _menuService;
     private readonly IProfileService _profileService;
 
     private readonly Panel _pnlHeader;
@@ -52,6 +54,7 @@ public class CustomerMainForm : Form
         IProfileService profileService)
     {
         _session = session;
+        _menuService = menuService;
         _profileService = profileService;
 
         SuspendLayout();
@@ -147,6 +150,7 @@ public class CustomerMainForm : Form
         _lnkLogout.LinkClicked += LnkLogout_LinkClicked;
         _userChip.Click += UserChip_Click;
         _homePage.ViewAllRequested += (_, _) => ShowPage(_menuPage, _lnkMenu);
+        _homePage.ProductSelected += HomePage_ProductSelected;
         _txtSearch.TextChanged += TxtSearch_TextChanged;
         Shown += CustomerMainForm_Shown;
 
@@ -200,6 +204,28 @@ public class CustomerMainForm : Form
         if (!string.IsNullOrWhiteSpace(_txtSearch.Text))
         {
             ShowPage(_menuPage, _lnkMenu);
+        }
+    }
+
+    private async void HomePage_ProductSelected(object? sender, int productId)
+    {
+        try
+        {
+            var products = await _menuService.GetFeaturedProductsAsync();
+            var product = products.FirstOrDefault(p => p.ProductId == productId);
+
+            if (product is null)
+            {
+                MessageBox.Show("Không tìm thấy thông tin chi tiết của món này trong thực đơn.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var detailForm = new picProduct(product, null);
+            detailForm.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Không mở được chi tiết món: {ex.Message}", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using BobaShop.Application.Recommendations.Dtos;
@@ -9,12 +10,14 @@ namespace BobaShop.CustomerApp.Controls
 {
     public class RecommendationPanel : UserControl
     {
-        private FlowLayoutPanel flpCards;
+        private readonly FlowLayoutPanel flpCards;
+
+        public event EventHandler<RecommendedProductDto>? ProductClicked;
 
         public RecommendationPanel()
         {
-            this.Size = new Size(800, 280);
-            this.BackColor = AppColors.Background;
+            Size = new Size(800, 280);
+            BackColor = AppColors.Background;
 
             flpCards = new FlowLayoutPanel
             {
@@ -24,7 +27,7 @@ namespace BobaShop.CustomerApp.Controls
                 FlowDirection = FlowDirection.LeftToRight,
                 Padding = new Padding(10)
             };
-            this.Controls.Add(flpCards);
+            Controls.Add(flpCards);
         }
 
         public void LoadData(List<RecommendedProductDto> data, RecommendationApiClient apiClient)
@@ -33,11 +36,12 @@ namespace BobaShop.CustomerApp.Controls
 
             if (data == null || data.Count == 0)
             {
-                Label lblEmpty = new Label
+                var lblEmpty = new Label
                 {
                     Text = "Chưa có gợi ý nào",
                     Font = new Font("Segoe UI", 10, FontStyle.Italic),
                     ForeColor = AppColors.TextSecondary,
+                    AutoSize = true,
                     Margin = new Padding(20)
                 };
                 flpCards.Controls.Add(lblEmpty);
@@ -46,10 +50,17 @@ namespace BobaShop.CustomerApp.Controls
 
             foreach (var item in data)
             {
-                ProductMiniCard card = new ProductMiniCard();
+                var card = new ProductMiniCard();
                 Image? img = apiClient.LoadImage(item.ImageURL);
                 card.SetData(item.Name, item.Price, item.Reason, img);
-                card.Click += (s, e) => MessageBox.Show($"Bạn vừa chọn món: {item.Name}", "Thông báo");
+
+                void OnCardClick(object? s, EventArgs e) => ProductClicked?.Invoke(this, item);
+                card.Click += OnCardClick;
+                foreach (Control child in card.Controls)
+                {
+                    child.Click += OnCardClick;
+                }
+
                 flpCards.Controls.Add(card);
             }
         }

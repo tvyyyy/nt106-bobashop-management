@@ -36,13 +36,18 @@ public class ProductGrid : FlowLayoutPanel
 
     public void SetProducts(IEnumerable<MenuProduct> products)
     {
-        // TODO: khi API trả imageUrl thật thì tải ảnh theo từng món. Hiện mọi món đều chưa có ảnh
-        // nên dùng luân phiên hai ảnh có sẵn trong Resources.
+        var resDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
         var defaultImages = new[]
         {
             Properties.Resources.Cach_pha_tra_sua_hoa_nhai_ngon_la_mieng,
             Properties.Resources.ResourceManager.GetObject(BrandCupsResourceName) as Image,
-        };
+            LoadLocalImage(Path.Combine(resDir, "shancah.jpg")),
+            LoadLocalImage(Path.Combine(resDir, "shancha1.jpg")),
+            LoadLocalImage(Path.Combine(resDir, "shancha 3.jpg")),
+            Properties.Resources.anh1,
+            Properties.Resources.anh4,
+            Properties.Resources.anh9,
+        }.Where(img => img is not null).ToArray();
 
         SuspendLayout();
         Controls.Clear();
@@ -56,7 +61,8 @@ public class ProductGrid : FlowLayoutPanel
         var index = 0;
         foreach (var product in products)
         {
-            var card = new ProductCard(product, defaultImages[index % defaultImages.Length]);
+            var image = defaultImages.Length > 0 ? defaultImages[index % defaultImages.Length] : null;
+            var card = new ProductCard(product, image);
             _cards.Add(card);
             Controls.Add(card);
             index++;
@@ -114,5 +120,10 @@ public class ProductGrid : FlowLayoutPanel
         Size = new Size(contentWidth + gap, height);
         ResumeLayout(true);
         return height;
+    }
+
+    private static Image? LoadLocalImage(string path)
+    {
+        return File.Exists(path) ? Image.FromFile(path) : null;
     }
 }

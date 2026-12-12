@@ -496,7 +496,7 @@ namespace BobaShop.CustomerApp.Forms
 
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/orders/{_selectedOrder.OrderId}/cancel");
+                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/orders/{_selectedOrder.OrderId}/status");
                 AttachAuthHeader(req);
                 using var res = await SharedHttp.SendAsync(req);
                 if (res.IsSuccessStatusCode)
