@@ -1,3 +1,4 @@
+using BobaShop.Application.Recommendations.Dtos;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Controls;
 using BobaShop.ClientNetworkLogic.Helpers;
@@ -88,6 +89,11 @@ public class HomePage : Panel
         _lblForYou = CreateSectionTitle("💖 Dành cho bạn");
         _pnlForYou = new RecommendationPanel { BackColor = AppColors.Background };
 
+        _pnlPopular.ProductClicked += (_, item) => ProductSelected?.Invoke(this, item.ProductID);
+        _pnlTopRated.ProductClicked += (_, item) => ProductSelected?.Invoke(this, item.ProductID);
+        _pnlNew.ProductClicked += (_, item) => ProductSelected?.Invoke(this, item.ProductID);
+        _pnlForYou.ProductClicked += (_, item) => ProductSelected?.Invoke(this, item.ProductID);
+
         _lnkViewAll = new LinkLabel
         {
             AutoSize = true,
@@ -129,6 +135,7 @@ public class HomePage : Panel
     }
 
     public event EventHandler? ViewAllRequested;
+    public event EventHandler<int>? ProductSelected;
 
     public async Task LoadAsync()
     {
@@ -140,29 +147,68 @@ public class HomePage : Panel
         await promotionsTask;
         await featuredTask;
 
-        // TẢI DỮ LIỆU GỢI Ý TỪ API THẬT
+        var (currentUserId, accessToken) = ResolveCurrentUserSession();
+        _apiClient.SetAccessToken(accessToken);
+
+        bool isLoggedIn = currentUserId > 0;
+        _lblForYou.Visible = isLoggedIn;
+        _pnlForYou.Visible = isLoggedIn;
+        LayoutContent();
+
+        List<RecommendedProductDto> popularData, topRatedData, newData;
+        var forYouData = new List<RecommendedProductDto>();
+
         try
         {
-            var popularData = await _apiClient.GetPopularAsync();
-            var topRatedData = await _apiClient.GetTopRatedAsync();
-            var newData = await _apiClient.GetNewArrivalsAsync();
-            var forYouData = await _apiClient.GetForUserAsync(1);
-
-            if (!IsDisposed)
+            popularData = await _apiClient.GetPopularAsync();
+            topRatedData = await _apiClient.GetTopRatedAsync();
+            newData = await _apiClient.GetNewArrivalsAsync();
+            if (isLoggedIn)
             {
-                _pnlPopular.LoadData(popularData, _apiClient);
-                _pnlTopRated.LoadData(topRatedData, _apiClient);
-                _pnlNew.LoadData(newData, _apiClient);
+                forYouData = await _apiClient.GetForUserAsync(currentUserId);
+            }
+        }
+        catch
+        {
+            // Fallback sang dữ liệu mẫu khi WebAPI chưa mở endpoint /api/recommendations
+            popularData = await _apiClient.GetPopularMockAsync();
+            topRatedData = await _apiClient.GetTopRatedMockAsync();
+            newData = await _apiClient.GetNewArrivalsMockAsync();
+            if (isLoggedIn)
+            {
+                forYouData = await _apiClient.GetForYouMockAsync(currentUserId);
+            }
+        }
+
+        if (!IsDisposed)
+        {
+            _pnlPopular.LoadData(popularData, _apiClient);
+            _pnlTopRated.LoadData(topRatedData, _apiClient);
+            _pnlNew.LoadData(newData, _apiClient);
+            if (isLoggedIn)
+            {
                 _pnlForYou.LoadData(forYouData, _apiClient);
             }
         }
-        catch (Exception ex)
-        {
-            if (!IsDisposed)
-            {
-                MessageBox.Show($"Lỗi gọi API gợi ý: {ex.Message}", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
+    }
+
+    private static (int UserId, string? Token) ResolveCurrentUserSession()
+    {
+        var current = SessionManager.Current;
+        if (current is null) return (0, null);
+
+        var type = current.GetType();
+        var token = type.GetProperty("Token")?.GetValue(current) as string
+                 ?? type.GetProperty("AccessToken")?.GetValue(current) as string;
+
+        int userId = 0;
+        var userObj = type.GetProperty("User")?.GetValue(current) ?? current;
+        var idVal = userObj.GetType().GetProperty("UserId")?.GetValue(userObj)
+                 ?? userObj.GetType().GetProperty("UserID")?.GetValue(userObj)
+                 ?? userObj.GetType().GetProperty("Id")?.GetValue(userObj);
+        if (idVal is int id) userId = id;
+
+        return (userId, token);
     }
 
     private static Label CreateSectionTitle(string text)
@@ -336,11 +382,14 @@ public class HomePage : Panel
             _pnlNew.SetBounds(x, y, width, panelHeight);
             y += panelHeight + UiScale.Px(SectionGap);
 
-            // Dành cho bạn
-            _lblForYou.Location = new Point(x - titleInset, y);
-            y += _lblForYou.PreferredHeight + UiScale.Px(8);
-            _pnlForYou.SetBounds(x, y, width, panelHeight);
-            y += panelHeight + UiScale.Px(SectionGap);
+            // Dành cho bạn (chỉ tính chiều cao khi đã đăng nhập)
+            if (_pnlForYou.Visible)
+            {
+                _lblForYou.Location = new Point(x - titleInset, y);
+                y += _lblForYou.PreferredHeight + UiScale.Px(8);
+                _pnlForYou.SetBounds(x, y, width, panelHeight);
+                y += panelHeight + UiScale.Px(SectionGap);
+            }
 
             // Chân trang
             _footer.SetBounds(origin.X, y, ClientSize.Width, UiScale.Px(PageFooter.FooterHeight));

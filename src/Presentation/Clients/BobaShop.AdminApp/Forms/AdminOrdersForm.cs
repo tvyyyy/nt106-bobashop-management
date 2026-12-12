@@ -186,7 +186,7 @@ namespace BobaShop.AdminApp.Forms.Orders
             btnRefresh.Enabled = false;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, "/api/manager/orders");
+                using var req = new HttpRequestMessage(HttpMethod.Get, "/api/orders");
                 AttachAuthHeader(req);
                 using var res = await SharedHttp.SendAsync(req);
                 if (res.IsSuccessStatusCode)
@@ -486,7 +486,7 @@ namespace BobaShop.AdminApp.Forms.Orders
 
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/manager/orders/{_selectedOrder.OrderId}/status")
+                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/orders/{_selectedOrder.OrderId}/status")
                 {
                     Content = new StringContent(JsonSerializer.Serialize(new { status = nextStatus }), Encoding.UTF8, "application/json")
                 };
@@ -517,7 +517,7 @@ namespace BobaShop.AdminApp.Forms.Orders
 
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/manager/orders/{_selectedOrder.OrderId}/cancel")
+                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/orders/{_selectedOrder.OrderId}/status")
                 {
                     Content = new StringContent(JsonSerializer.Serialize(new { reason }), Encoding.UTF8, "application/json")
                 };
