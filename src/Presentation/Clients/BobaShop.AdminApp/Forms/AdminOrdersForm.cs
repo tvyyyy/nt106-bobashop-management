@@ -1,60 +1,30 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using BobaShop.Application.DTOs.Orders;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Helpers;
-using Microsoft.AspNetCore.SignalR.Client;
+using BobaShop.ClientNetworkLogic.Services;
+using BobaShop.Domain.Enums;
 
 namespace BobaShop.AdminApp.Forms.Orders
 {
     public partial class AdminOrdersForm : Form
     {
-        private static readonly HttpClient SharedHttp = new()
-        {
-            BaseAddress = new Uri("http://localhost:5227")
-        };
-
-        private sealed record AdminOrderItemDto(
-            string ProductName,
-            string Size,
-            string Sugar,
-            string Ice,
-            string Toppings,
-            string Note,
-            int Quantity,
-            decimal LineTotal);
-
-        private sealed record AdminOrderDto(
-            int OrderId,
-            string CustomerName,
-            string OrderType,
-            string? TableName,
-            string PaymentMethod,
-            string PaymentStatus,
-            string Status,
-            decimal FinalAmount,
-            DateTime CreatedAt,
-            string? CancelReason = null,
-            List<AdminOrderItemDto>? Items = null);
-
         private readonly string _accessToken;
-        private HubConnection? _hubConnection;
-        private List<AdminOrderDto> _allOrders = new();
-        private AdminOrderDto? _selectedOrder;
+        private readonly OrderApiService _orderApi = new();
+        private OrderSignalRClient? _signalRClient;
+        private List<OrderSummaryDto> _allOrders = new();
+        private OrderDto? _selectedOrder;
 
         public AdminOrdersForm(string? accessToken = null)
         {
             _accessToken = accessToken ?? string.Empty;
             InitializeComponent();
-
             cboStatusFilter.SelectedIndex = 0;
             SetupStyling();
             SetupEvents();
@@ -62,30 +32,13 @@ namespace BobaShop.AdminApp.Forms.Orders
 
         private void SetupStyling()
         {
-            pnlHeader.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Color.FromArgb(228, 231, 236));
-                e.Graphics.DrawLine(pen, 0, pnlHeader.Height - 1, pnlHeader.Width, pnlHeader.Height - 1);
-            };
-
-            pnlLeftTop.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Color.FromArgb(235, 237, 242));
-                e.Graphics.DrawLine(pen, 0, pnlLeftTop.Height - 1, pnlLeftTop.Width, pnlLeftTop.Height - 1);
-            };
-
-            lblItemsHeader.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Color.FromArgb(232, 235, 240));
-                e.Graphics.DrawLine(pen, 0, lblItemsHeader.Height - 1, lblItemsHeader.Width, lblItemsHeader.Height - 1);
-            };
-
+            pnlHeader.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(228, 231, 236)); e.Graphics.DrawLine(pen, 0, pnlHeader.Height - 1, pnlHeader.Width, pnlHeader.Height - 1); };
+            pnlLeftTop.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(235, 237, 242)); e.Graphics.DrawLine(pen, 0, pnlLeftTop.Height - 1, pnlLeftTop.Width, pnlLeftTop.Height - 1); };
+            lblItemsHeader.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(232, 235, 240)); e.Graphics.DrawLine(pen, 0, lblItemsHeader.Height - 1, lblItemsHeader.Width, lblItemsHeader.Height - 1); };
             ApplyCardBorder(pnlLeftCard, 12);
             ApplyCardBorder(pnlSummaryCard, 12);
             ApplyCardBorder(pnlItemsCard, 12);
-
             flpOrders.Padding = new Padding(0, 2, 0, 14);
-
             ApplyRoundRegion(lblStatusBadge, 14);
             ApplyRoundRegion(btnRefresh, 8);
             ApplyRoundRegion(btnAdvanceStatus, 10);
@@ -97,46 +50,28 @@ namespace BobaShop.AdminApp.Forms.Orders
             btnRefresh.Click += async (_, _) => await LoadOrdersAsync();
             txtSearch.TextChanged += (_, _) => RenderOrderList();
             cboStatusFilter.SelectedIndexChanged += (_, _) => RenderOrderList();
-
             btnAdvanceStatus.Click += async (_, _) => await AdvanceOrderStatusAsync();
             btnCancelOrder.Click += async (_, _) => await CancelOrderWithReasonAsync();
+            flpOrders.Resize += (_, _) => { int w = Math.Max(220, flpOrders.ClientSize.Width - 20); foreach (Control c in flpOrders.Controls) c.Width = w; };
+            flpOrderItems.Resize += (_, _) => { foreach (Control c in flpOrderItems.Controls) c.Width = flpOrderItems.ClientSize.Width; };
 
-            flpOrders.Resize += (_, _) =>
-            {
-                int targetW = Math.Max(220, flpOrders.ClientSize.Width - 20);
-                foreach (Control c in flpOrders.Controls)
-                    c.Width = targetW;
-            };
-
-            flpOrderItems.Resize += (_, _) =>
-            {
-                foreach (Control c in flpOrderItems.Controls)
-                    c.Width = flpOrderItems.ClientSize.Width;
-            };
-
-            // Dùng Load để chạy được cả khi mở độc lập lẫn khi nhúng vào AdminMainForm
             Load += async (_, _) =>
             {
                 var spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.FromArgb(245, 246, 248) };
                 pnlRightColumn.Controls.Add(spacer);
                 pnlRightColumn.Controls.SetChildIndex(spacer, 1);
-
                 ApplyRoundRegion(lblStatusBadge, 14);
                 ApplyRoundRegion(btnRefresh, 8);
                 ApplyRoundRegion(btnAdvanceStatus, 10);
                 ApplyRoundRegion(btnCancelOrder, 10);
-
                 await LoadOrdersAsync();
                 await InitSignalRAsync();
             };
 
             FormClosing += async (_, _) =>
             {
-                if (_hubConnection is not null)
-                {
-                    await _hubConnection.DisposeAsync();
-                    _hubConnection = null;
-                }
+                if (_signalRClient is not null) { await _signalRClient.DisposeAsync(); _signalRClient = null; }
+                _orderApi.Dispose();
             };
         }
 
@@ -144,41 +79,19 @@ namespace BobaShop.AdminApp.Forms.Orders
         {
             try
             {
-                _hubConnection = new HubConnectionBuilder()
-                    .WithUrl("http://localhost:5227/hubs/orders", options =>
-                    {
-                        var token = ResolveToken();
-                        if (!string.IsNullOrWhiteSpace(token))
-                        {
-                            options.AccessTokenProvider = () => Task.FromResult<string?>(token);
-                        }
-                    })
-                    .WithAutomaticReconnect()
-                    .Build();
-
-                _hubConnection.On<object>("OrderCreated", _ => RefreshFromSignalR());
-                _hubConnection.On<object>("OrderStatusUpdated", _ => RefreshFromSignalR());
-                _hubConnection.On<object>("NewOrderReceived", _ => RefreshFromSignalR());
-
-                await _hubConnection.StartAsync();
+                _signalRClient = new OrderSignalRClient(accessToken: ResolveToken());
+                _signalRClient.OrderCreated += _ => RefreshFromSignalR();
+                _signalRClient.OrderStatusChanged += _ => RefreshFromSignalR();
+                await _signalRClient.StartAsync();
             }
-            catch
-            {
-                // Nếu WebAPI chưa chạy SignalR Hub thì vẫn thao tác bình thường qua nút Làm mới
-            }
+            catch { }
         }
 
         private void RefreshFromSignalR()
         {
             if (IsDisposed) return;
-            if (InvokeRequired)
-            {
-                Invoke(new Action(() => _ = LoadOrdersAsync()));
-            }
-            else
-            {
-                _ = LoadOrdersAsync();
-            }
+            if (InvokeRequired) Invoke(new Action(() => _ = LoadOrdersAsync()));
+            else _ = LoadOrdersAsync();
         }
 
         private async Task LoadOrdersAsync()
@@ -186,45 +99,36 @@ namespace BobaShop.AdminApp.Forms.Orders
             btnRefresh.Enabled = false;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, "/api/orders");
-                AttachAuthHeader(req);
-                using var res = await SharedHttp.SendAsync(req);
-                if (res.IsSuccessStatusCode)
+                var result = await _orderApi.GetManagerOrdersAsync(accessToken: ResolveToken());
+                if (result.Success && result.Data is not null)
                 {
-                    var body = await res.Content.ReadAsStringAsync();
-                    var opts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    _allOrders = JsonSerializer.Deserialize<List<AdminOrderDto>>(body, opts) ?? new();
-
+                    _allOrders = result.Data.ToList();
                     RenderOrderList();
                     if (_allOrders.Count > 0)
                     {
-                        SelectOrder(_selectedOrder is not null
-                            ? _allOrders.FirstOrDefault(x => x.OrderId == _selectedOrder.OrderId) ?? _allOrders[0]
-                            : _allOrders[0]);
+                        var targetId = _selectedOrder is not null && _allOrders.Any(x => x.OrderID == _selectedOrder.OrderID)
+                            ? _selectedOrder.OrderID : _allOrders[0].OrderID;
+                        await SelectOrderAsync(targetId);
                     }
-                    return;
+                    else ClearOrderDetail();
                 }
+                else ClearOrderDetail();
             }
-            catch
-            {
-                // Fallback sang dữ liệu mẫu khi chưa bật WebAPI
-            }
-            finally
-            {
-                btnRefresh.Enabled = true;
-            }
+            finally { btnRefresh.Enabled = true; }
+        }
 
-            if (_allOrders.Count == 0)
-            {
-                _allOrders = GetMockAdminOrders();
-            }
-            RenderOrderList();
-            if (_allOrders.Count > 0)
-            {
-                SelectOrder(_selectedOrder is not null
-                    ? _allOrders.FirstOrDefault(x => x.OrderId == _selectedOrder.OrderId) ?? _allOrders[0]
-                    : _allOrders[0]);
-            }
+        private void ClearOrderDetail()
+        {
+            _selectedOrder = null;
+            lblOrderIdValue.Text = "--";
+            lblCustomerValue.Text = "--";
+            lblDateValue.Text = "--";
+            lblTotalValue.Text = "0 ₫";
+            lblOrderMeta.Text = "Chưa có đơn hàng nào";
+            lblStatusBadge.Text = "--";
+            flpOrderItems.Controls.Clear();
+            btnAdvanceStatus.Enabled = false;
+            btnCancelOrder.Enabled = false;
         }
 
         private void RenderOrderList()
@@ -233,311 +137,152 @@ namespace BobaShop.AdminApp.Forms.Orders
             flpOrders.Controls.Clear();
 
             string kw = txtSearch.Text.Trim().TrimStart('#');
-            string? statusFilter = cboStatusFilter.SelectedIndex switch
+            OrderStatus? statusFilter = cboStatusFilter.SelectedIndex switch
             {
-                1 => "Pending",
-                2 => "Preparing",
-                3 => "Completed",
-                4 => "Cancelled",
+                1 => OrderStatus.Pending,
+                2 => OrderStatus.Preparing,
+                3 => OrderStatus.Completed,
+                4 => OrderStatus.Cancelled,
                 _ => null
             };
 
             var query = _allOrders.AsEnumerable();
-            if (!string.IsNullOrEmpty(statusFilter))
-            {
-                query = query.Where(o => o.Status.Equals(statusFilter, StringComparison.OrdinalIgnoreCase));
-            }
+            if (statusFilter.HasValue) query = query.Where(o => o.Status == statusFilter.Value);
             if (!string.IsNullOrEmpty(kw))
             {
                 query = query.Where(o =>
-                    o.OrderId.ToString().Contains(kw, StringComparison.OrdinalIgnoreCase) ||
-                    o.CustomerName.Contains(kw, StringComparison.OrdinalIgnoreCase));
+                    o.OrderID.ToString().Contains(kw, StringComparison.OrdinalIgnoreCase) ||
+                    o.UserID.ToString().Contains(kw, StringComparison.OrdinalIgnoreCase));
             }
 
             int width = flpOrders.ClientSize.Width;
-            foreach (var order in query)
-            {
-                flpOrders.Controls.Add(CreateOrderCard(order, width));
-            }
-
+            foreach (var order in query) flpOrders.Controls.Add(CreateOrderCard(order, width));
             flpOrders.ResumeLayout(true);
         }
 
-        private Panel CreateOrderCard(AdminOrderDto order, int width)
+        private Panel CreateOrderCard(OrderSummaryDto order, int width)
         {
-            bool isSelected = _selectedOrder?.OrderId == order.OrderId;
-
-            var card = new Panel
-            {
-                Size = new Size(Math.Max(220, width - 20), 82),
-                BackColor = isSelected ? Color.FromArgb(232, 245, 224) : Color.White,
-                Margin = new Padding(10, 14, 10, 0),
-                Cursor = Cursors.Hand
-            };
-
+            bool isSelected = _selectedOrder?.OrderID == order.OrderID;
+            var card = new Panel { Size = new Size(Math.Max(220, width - 20), 82), BackColor = isSelected ? Color.FromArgb(232, 245, 224) : Color.White, Margin = new Padding(10, 14, 10, 0), Cursor = Cursors.Hand };
             ApplyRoundRegion(card, 8);
-            card.Paint += (_, e) =>
-            {
-                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                var rect = new Rectangle(0, 0, card.Width - 1, card.Height - 1);
-                using var path = CreateRoundRect(rect, 8);
-                using var pen = new Pen(isSelected ? Color.FromArgb(168, 208, 148) : Color.FromArgb(230, 233, 238), 1.2f);
-                e.Graphics.DrawPath(pen, path);
-            };
+            card.Paint += (_, e) => { e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; using var path = CreateRoundRect(new Rectangle(0, 0, card.Width - 1, card.Height - 1), 8); using var pen = new Pen(isSelected ? Color.FromArgb(168, 208, 148) : Color.FromArgb(230, 233, 238), 1.2f); e.Graphics.DrawPath(pen, path); };
 
             var localTime = order.CreatedAt.Kind == DateTimeKind.Utc ? order.CreatedAt.ToLocalTime() : order.CreatedAt;
-
-            var lblId = new Label
-            {
-                AutoSize = true,
-                Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(28, 32, 36),
-                Text = $"#{order.OrderId} • {order.CustomerName}",
-                Location = new Point(14, 14)
-            };
-
-            var lblDate = new Label
-            {
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9F),
-                ForeColor = Color.FromArgb(95, 100, 108),
-                Text = $"{localTime:dd/MM/yyyy HH:mm}",
-                Location = new Point(14, 46)
-            };
-
+            var lblId = new Label { AutoSize = true, Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = $"#{order.OrderID} • Khách #{order.UserID}", Location = new Point(14, 14) };
+            var lblDate = new Label { AutoSize = true, Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(95, 100, 108), Text = $"{localTime:dd/MM/yyyy HH:mm}", Location = new Point(14, 46) };
             var (stText, stBg, stFg) = GetStatusStyle(order.Status);
-            var lblBadge = new Label
-            {
-                AutoSize = false,
-                Size = new Size(134, 24),
-                BackColor = stBg,
-                ForeColor = stFg,
-                Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
-                Text = stText,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Location = new Point(card.Width - 146, 12),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
+            var lblBadge = new Label { AutoSize = false, Size = new Size(134, 24), BackColor = stBg, ForeColor = stFg, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), Text = stText, TextAlign = ContentAlignment.MiddleCenter, Location = new Point(card.Width - 146, 12), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             ApplyRoundRegion(lblBadge, 12);
+            var lblPrice = new Label { AutoSize = false, Size = new Size(134, 22), Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = Formatter.Currency(order.FinalAmount), TextAlign = ContentAlignment.MiddleRight, Location = new Point(card.Width - 146, 45), Anchor = AnchorStyles.Top | AnchorStyles.Right };
 
-            var lblPrice = new Label
-            {
-                AutoSize = false,
-                Size = new Size(134, 22),
-                Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(28, 32, 36),
-                Text = Formatter.Currency(order.FinalAmount),
-                TextAlign = ContentAlignment.MiddleRight,
-                Location = new Point(card.Width - 146, 45),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-
-            void Pick(object? _, EventArgs __) => SelectOrder(order);
+            void Pick(object? _, EventArgs __) => _ = SelectOrderAsync(order.OrderID);
             card.Click += Pick;
-            foreach (Control c in new Control[] { lblId, lblDate, lblBadge, lblPrice })
-            {
-                c.Click += Pick;
-                card.Controls.Add(c);
-            }
-
+            foreach (Control c in new Control[] { lblId, lblDate, lblBadge, lblPrice }) { c.Click += Pick; card.Controls.Add(c); }
             return card;
         }
 
-        private void SelectOrder(AdminOrderDto order)
+        private async Task SelectOrderAsync(int orderId)
         {
+            var res = await _orderApi.GetManagerOrderByIdAsync(orderId, ResolveToken());
+            if (!res.Success || res.Data is null) return;
+
+            var order = res.Data;
             _selectedOrder = order;
             RenderOrderList();
 
             var localTime = order.CreatedAt.Kind == DateTimeKind.Utc ? order.CreatedAt.ToLocalTime() : order.CreatedAt;
             var (stText, stBg, stFg) = GetStatusStyle(order.Status);
-
-            lblOrderIdValue.Text = $"#{order.OrderId}";
-            lblCustomerValue.Text = order.CustomerName;
+            lblOrderIdValue.Text = $"#{order.OrderID}";
+            lblCustomerValue.Text = $"Khách #{order.UserID}";
             lblDateValue.Text = $"{localTime:dd/MM/yyyy HH:mm}";
             lblTotalValue.Text = Formatter.Currency(order.FinalAmount);
-
             lblStatusBadge.Text = stText;
             lblStatusBadge.BackColor = stBg;
             lblStatusBadge.ForeColor = stFg;
             ApplyRoundRegion(lblStatusBadge, 14);
 
-            string typeStr = order.OrderType.Equals("DineIn", StringComparison.OrdinalIgnoreCase)
-                ? $"Dùng tại quán ({order.TableName ?? "Chưa xếp bàn"})"
-                : "Mang đi";
-            string payStr = order.PaymentStatus.Equals("Paid", StringComparison.OrdinalIgnoreCase)
-                ? "Đã thanh toán"
-                : "Chưa thanh toán";
-
-            lblOrderMeta.Text = $"Hình thức: {typeStr}   •   Thanh toán: {order.PaymentMethod} ({payStr})" +
-                                (string.IsNullOrWhiteSpace(order.CancelReason) ? "" : $"   •   Lý do hủy: {order.CancelReason}");
+            string typeStr = order.OrderType == OrderType.DineIn ? $"Dùng tại quán ({(order.TableID.HasValue ? $"Bàn #{order.TableID}" : "Chưa xếp bàn")})" : "Mang đi";
+            string payStr = order.PaymentStatus == PaymentStatus.Paid ? "Đã thanh toán" : "Chưa thanh toán";
+            lblOrderMeta.Text = $"Hình thức: {typeStr}   •   Thanh toán: {order.PaymentMethod} ({payStr})";
 
             flpOrderItems.SuspendLayout();
             flpOrderItems.Controls.Clear();
             int itemW = flpOrderItems.ClientSize.Width;
-
-            foreach (var item in order.Items ?? new List<AdminOrderItemDto>())
-            {
-                flpOrderItems.Controls.Add(CreateDrinkRow(item, itemW));
-            }
+            foreach (var item in order.Items) flpOrderItems.Controls.Add(CreateDrinkRow(item, itemW));
             flpOrderItems.ResumeLayout(true);
 
-            switch (order.Status.Trim().ToLowerInvariant())
+            switch (order.Status)
             {
-                case "pending":
-                    btnAdvanceStatus.Enabled = true;
-                    btnAdvanceStatus.Text = "✔   Xác nhận & Pha chế";
-                    btnAdvanceStatus.BackColor = Color.FromArgb(46, 125, 50);
-                    btnCancelOrder.Enabled = true;
-                    btnCancelOrder.BackColor = Color.FromArgb(235, 87, 78);
+                case OrderStatus.Pending:
+                    btnAdvanceStatus.Enabled = true; btnAdvanceStatus.Text = "✔   Xác nhận & Pha chế"; btnAdvanceStatus.BackColor = Color.FromArgb(46, 125, 50);
+                    btnCancelOrder.Enabled = true; btnCancelOrder.BackColor = Color.FromArgb(235, 87, 78);
                     break;
-
-                case "preparing":
-                    btnAdvanceStatus.Enabled = true;
-                    btnAdvanceStatus.Text = "✔   Hoàn thành đơn";
-                    btnAdvanceStatus.BackColor = Color.FromArgb(25, 118, 210);
-                    btnCancelOrder.Enabled = true;
-                    btnCancelOrder.BackColor = Color.FromArgb(235, 87, 78);
+                case OrderStatus.Preparing:
+                    btnAdvanceStatus.Enabled = true; btnAdvanceStatus.Text = "✔   Hoàn thành đơn"; btnAdvanceStatus.BackColor = Color.FromArgb(25, 118, 210);
+                    btnCancelOrder.Enabled = true; btnCancelOrder.BackColor = Color.FromArgb(235, 87, 78);
                     break;
-
                 default:
-                    btnAdvanceStatus.Enabled = false;
-                    btnAdvanceStatus.Text = order.Status.Equals("Completed", StringComparison.OrdinalIgnoreCase)
-                        ? "✔   Đơn đã hoàn thành"
-                        : "✕   Đơn đã hủy";
-                    btnAdvanceStatus.BackColor = Color.FromArgb(195, 198, 205);
-                    btnCancelOrder.Enabled = false;
-                    btnCancelOrder.BackColor = Color.FromArgb(215, 218, 224);
+                    btnAdvanceStatus.Enabled = false; btnAdvanceStatus.Text = order.Status == OrderStatus.Completed ? "✔   Đơn đã hoàn thành" : "✕   Đơn đã hủy"; btnAdvanceStatus.BackColor = Color.FromArgb(195, 198, 205);
+                    btnCancelOrder.Enabled = false; btnCancelOrder.BackColor = Color.FromArgb(215, 218, 224);
                     break;
             }
         }
 
-        private Panel CreateDrinkRow(AdminOrderItemDto item, int width)
+        private Panel CreateDrinkRow(OrderDetailDto item, int width)
         {
-            var row = new Panel
-            {
-                Size = new Size(width, 96),
-                BackColor = Color.White,
-                Margin = Padding.Empty
-            };
-
-            row.Paint += (_, e) =>
-            {
-                using var pen = new Pen(Color.FromArgb(235, 237, 240));
-                e.Graphics.DrawLine(pen, 0, row.Height - 1, row.Width, row.Height - 1);
-            };
-
-            var lblName = new Label
-            {
-                AutoSize = true,
-                Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(28, 32, 36),
-                Text = item.ProductName,
-                Location = new Point(20, 12)
-            };
-
-            var lblDetail = new Label
-            {
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.2F),
-                ForeColor = Color.FromArgb(95, 100, 108),
-                Text = $"Size: {item.Size}  |  Đường: {item.Sugar}  |  Đá: {item.Ice}  •  Topping: {item.Toppings}\n" +
-                       $"Ghi chú: {item.Note}",
-                Location = new Point(20, 38)
-            };
-
-            var lblPrice = new Label
-            {
-                AutoSize = false,
-                Size = new Size(110, 24),
-                Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(28, 32, 36),
-                Text = Formatter.Currency(item.LineTotal),
-                TextAlign = ContentAlignment.MiddleRight,
-                Location = new Point(width - 130, 14),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-
-            var lblQty = new Label
-            {
-                AutoSize = false,
-                Size = new Size(45, 24),
-                Font = new Font("Segoe UI", 10F),
-                ForeColor = Color.FromArgb(60, 65, 72),
-                Text = $"x{item.Quantity}",
-                TextAlign = ContentAlignment.MiddleRight,
-                Location = new Point(width - 180, 14),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-
-            row.Controls.Add(lblName);
-            row.Controls.Add(lblDetail);
-            row.Controls.Add(lblQty);
-            row.Controls.Add(lblPrice);
+            var row = new Panel { Size = new Size(width, 96), BackColor = Color.White, Margin = Padding.Empty };
+            row.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(235, 237, 240)); e.Graphics.DrawLine(pen, 0, row.Height - 1, row.Width, row.Height - 1); };
+            string toppings = item.Toppings.Count > 0 ? string.Join(", ", item.Toppings.Select(t => t.ToppingName)) : "Không có";
+            string note = string.IsNullOrWhiteSpace(item.Note) ? "Không có" : item.Note;
+            var lblName = new Label { AutoSize = true, Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = item.ProductName, Location = new Point(20, 12) };
+            var lblDetail = new Label { AutoSize = true, Font = new Font("Segoe UI", 9.2F), ForeColor = Color.FromArgb(95, 100, 108), Text = $"Size: {item.Size}  |  Đường: {FormatSugar(item.SugarLevel)}  |  Đá: {FormatIce(item.IceLevel)}  •  Topping: {toppings}\nGhi chú: {note}", Location = new Point(20, 38) };
+            decimal lineTotal = (item.UnitPrice + item.Toppings.Sum(t => t.Price)) * item.Quantity;
+            var lblPrice = new Label { AutoSize = false, Size = new Size(110, 24), Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = Formatter.Currency(lineTotal), TextAlign = ContentAlignment.MiddleRight, Location = new Point(width - 130, 14), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var lblQty = new Label { AutoSize = false, Size = new Size(45, 24), Font = new Font("Segoe UI", 10F), ForeColor = Color.FromArgb(60, 65, 72), Text = $"x{item.Quantity}", TextAlign = ContentAlignment.MiddleRight, Location = new Point(width - 180, 14), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            row.Controls.AddRange(new Control[] { lblName, lblDetail, lblQty, lblPrice });
             return row;
         }
 
         private async Task AdvanceOrderStatusAsync()
         {
             if (_selectedOrder is null) return;
-
-            string nextStatus = _selectedOrder.Status.Equals("Pending", StringComparison.OrdinalIgnoreCase)
-                ? "Preparing"
-                : "Completed";
-
+            var nextStatus = _selectedOrder.Status == OrderStatus.Pending ? OrderStatus.Preparing : OrderStatus.Completed;
+            btnAdvanceStatus.Enabled = false;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/orders/{_selectedOrder.OrderId}/status")
-                {
-                    Content = new StringContent(JsonSerializer.Serialize(new { status = nextStatus }), Encoding.UTF8, "application/json")
-                };
-                AttachAuthHeader(req);
-                using var res = await SharedHttp.SendAsync(req);
-                if (res.IsSuccessStatusCode)
-                {
-                    await LoadOrdersAsync();
-                    return;
-                }
+                var res = await _orderApi.UpdateManagerOrderStatusAsync(_selectedOrder.OrderID, nextStatus, accessToken: ResolveToken());
+                if (!res.Success) MessageBox.Show(res.Message, "Lỗi cập nhật đơn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                await LoadOrdersAsync();
             }
-            catch { }
-
-            int idx = _allOrders.FindIndex(x => x.OrderId == _selectedOrder.OrderId);
-            if (idx >= 0)
-            {
-                _allOrders[idx] = _allOrders[idx] with { Status = nextStatus };
-                SelectOrder(_allOrders[idx]);
-            }
+            finally { btnAdvanceStatus.Enabled = true; }
         }
 
         private async Task CancelOrderWithReasonAsync()
         {
             if (_selectedOrder is null) return;
-
-            string? reason = PromptCancelReason(_selectedOrder.OrderId);
+            string? reason = PromptCancelReason(_selectedOrder.OrderID);
             if (reason is null) return;
 
+            btnCancelOrder.Enabled = false;
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Patch, $"/api/orders/{_selectedOrder.OrderId}/status")
-                {
-                    Content = new StringContent(JsonSerializer.Serialize(new { reason }), Encoding.UTF8, "application/json")
-                };
-                AttachAuthHeader(req);
-                using var res = await SharedHttp.SendAsync(req);
-                if (res.IsSuccessStatusCode)
-                {
-                    await LoadOrdersAsync();
-                    return;
-                }
+                var res = await _orderApi.UpdateManagerOrderStatusAsync(_selectedOrder.OrderID, OrderStatus.Cancelled, reason, ResolveToken());
+                if (!res.Success) MessageBox.Show(res.Message, "Lỗi hủy đơn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                await LoadOrdersAsync();
             }
-            catch { }
-
-            int idx = _allOrders.FindIndex(x => x.OrderId == _selectedOrder.OrderId);
-            if (idx >= 0)
-            {
-                _allOrders[idx] = _allOrders[idx] with { Status = "Cancelled", CancelReason = reason };
-                SelectOrder(_allOrders[idx]);
-            }
+            finally { btnCancelOrder.Enabled = true; }
         }
+
+        private static string FormatSugar(SugarLevel level) => level switch { SugarLevel.Percent0 => "0%", SugarLevel.Percent30 => "30%", SugarLevel.Percent50 => "50%", SugarLevel.Percent70 => "70%", SugarLevel.Percent100 => "100%", _ => level.ToString() };
+        private static string FormatIce(IceLevel level) => level switch { IceLevel.NoIce => "Không đá", IceLevel.Less => "Ít đá", IceLevel.Normal => "Bình thường", IceLevel.Extra => "Nhiều đá", _ => level.ToString() };
+        private static (string Text, Color Bg, Color Fg) GetStatusStyle(OrderStatus status) => status switch
+        {
+            OrderStatus.Pending => ("Chờ xác nhận", Color.FromArgb(254, 243, 199), Color.FromArgb(146, 64, 14)),
+            OrderStatus.Preparing => ("Đang pha chế", Color.FromArgb(224, 240, 212), Color.FromArgb(46, 102, 34)),
+            OrderStatus.Completed => ("Đã giao", Color.FromArgb(220, 242, 212), Color.FromArgb(34, 104, 34)),
+            OrderStatus.Cancelled => ("Đã hủy", Color.FromArgb(254, 226, 226), Color.FromArgb(185, 28, 28)),
+            _ => (status.ToString(), Color.FromArgb(235, 235, 235), Color.FromArgb(60, 60, 60))
+        };
 
         private static string? PromptCancelReason(int orderId)
         {
@@ -610,29 +355,6 @@ namespace BobaShop.AdminApp.Forms.Orders
                 _ => (status, Color.FromArgb(235, 235, 235), Color.FromArgb(60, 60, 60))
             };
 
-        private static List<AdminOrderDto> GetMockAdminOrders() => new()
-        {
-            new(1048, "Nguyễn Minh Anh", "DineIn", "Bàn 04", "Tiền mặt", "Unpaid", "Pending", 95000m,
-                new DateTime(2026, 12, 12, 10, 45, 0), null,
-                new List<AdminOrderItemDto>
-                {
-                    new("Trà Sữa Trân Châu Đường Đen", "L", "70%", "70%", "Trân châu đen, Pudding", "Ít ngọt", 1, 55000m),
-                    new("Trà Đào Cam Sả", "M", "50%", "100%", "Thạch đào", "Không có", 1, 40000m)
-                }),
-            new(1047, "Trần Quốc Bảo", "TakeAway", null, "Chuyển khoản", "Paid", "Preparing", 72000m,
-                new DateTime(2026, 12, 12, 10, 32, 0), null,
-                new List<AdminOrderItemDto>
-                {
-                    new("Trà Ô Long Nhài Sữa", "L", "50%", "70%", "Trân châu trắng", "Đá riêng", 1, 72000m)
-                }),
-            new(1046, "Lê Thị Thu Hà", "TakeAway", null, "Tiền mặt", "Paid", "Completed", 110000m,
-                new DateTime(2026, 12, 12, 9, 50, 0), null,
-                new List<AdminOrderItemDto>
-                {
-                    new("Hồng Trà Kem Cheese", "L", "70%", "50%", "Kem cheese", "Không có", 2, 110000m)
-                })
-        };
-
         private static void ApplyCardBorder(Panel panel, int radius)
         {
             panel.Paint += (_, e) =>
@@ -678,13 +400,5 @@ namespace BobaShop.AdminApp.Forms.Orders
                 ?? current.GetType().GetProperty("AccessToken")?.GetValue(current) as string;
         }
 
-        private void AttachAuthHeader(HttpRequestMessage request)
-        {
-            var token = ResolveToken();
-            if (!string.IsNullOrWhiteSpace(token))
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            }
-        }
     }
 }

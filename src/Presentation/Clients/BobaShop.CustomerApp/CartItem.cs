@@ -1,11 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
+using BobaShop.Domain.Enums;
 
 namespace BobaShop.CustomerApp
 {
     public class CartTopping
     {
+        public int ToppingID { get; set; }
         public string ToppingName { get; set; } = "";
         public decimal Price { get; set; }
     }
@@ -25,7 +27,6 @@ namespace BobaShop.CustomerApp
 
         public List<CartTopping> Toppings { get; set; } = new List<CartTopping>();
 
-        // Đơn giá 1 ly (Giá gốc + Tổng giá Toppings)
         public decimal UnitPrice
         {
             get
@@ -42,7 +43,30 @@ namespace BobaShop.CustomerApp
             }
         }
 
-        // Tổng tiền (Đơn giá x Số lượng)
         public decimal TotalPrice => UnitPrice * Quantity;
+
+        public DrinkSize ToDrinkSize() => Size.Trim().ToUpperInvariant() switch
+        {
+            "S" => DrinkSize.S,
+            "L" => DrinkSize.L,
+            _ => DrinkSize.M
+        };
+
+        public SugarLevel ToSugarLevel() => SugarLevel.Trim().Replace("%", "") switch
+        {
+            "0" => Domain.Enums.SugarLevel.Percent0,
+            "30" => Domain.Enums.SugarLevel.Percent30,
+            "50" => Domain.Enums.SugarLevel.Percent50,
+            "70" => Domain.Enums.SugarLevel.Percent70,
+            _ => Domain.Enums.SugarLevel.Percent100
+        };
+
+        public IceLevel ToIceLevel() => IceLevel.Trim().Replace("%", "").ToLowerInvariant() switch
+        {
+            "0" or "noice" or "không đá" => Domain.Enums.IceLevel.NoIce,
+            "30" or "50" or "70" or "less" or "ít đá" => Domain.Enums.IceLevel.Less,
+            "extra" or "nhiều đá" => Domain.Enums.IceLevel.Extra,
+            _ => Domain.Enums.IceLevel.Normal
+        };
     }
 }

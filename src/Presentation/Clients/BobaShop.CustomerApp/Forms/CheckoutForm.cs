@@ -1,26 +1,21 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using BobaShop.Application.DTOs.Orders;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Helpers;
+using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.ClientNetworkLogic.Theme;
+using BobaShop.Domain.Enums;
 
 namespace BobaShop.CustomerApp.Forms;
 
 public partial class CheckoutForm : Form
 {
-    private static readonly HttpClient SharedHttp = new()
-    {
-        BaseAddress = new Uri("http://localhost:5227")
-    };
-
+    private readonly OrderApiService _orderApi = new();
     private readonly IReadOnlyList<CartItem> _items;
     private readonly string? _voucherCode;
     private readonly decimal _discountAmount;
@@ -30,9 +25,12 @@ public partial class CheckoutForm : Form
     private readonly RadioButton _rbDineIn;
     private readonly ComboBox _cboTable;
     private readonly Label _lblTableCaption;
+    private readonly ComboBox _cboPayment;
     private readonly TextBox _txtNote;
     private readonly Button _btnConfirm;
     private readonly Button _btnCancel;
+
+    public OrderDto? CreatedOrder { get; private set; }
 
     public CheckoutForm(
         IReadOnlyList<CartItem> items,
@@ -51,7 +49,10 @@ public partial class CheckoutForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         BackColor = AppColors.Background;
-        ClientSize = new Size(480, 560);
+        ClientSize = new Size(480, 580);
+
+        FormClosed += (_, _) => _orderApi.Dispose();
+        Load += async (_, _) => await LoadTablesAsync();
 
         var lblTitle = new Label
         {
@@ -130,41 +131,42 @@ public partial class CheckoutForm : Form
             AutoSize = true
         };
 
-        var lblPaymentValue = new Label
+        _cboPayment = new ComboBox
         {
-            Text = "Tiền mặt (Cash - Thanh toán khi nhận món)",
+            DropDownStyle = ComboBoxStyle.DropDownList,
             Font = AppFonts.Body,
-            ForeColor = AppColors.Primary,
-            Location = new Point(28, 224),
-            AutoSize = true
+            Location = new Point(24, 224),
+            Size = new Size(432, 32)
         };
+        _cboPayment.Items.Add(new PaymentOption(PaymentMethod.Cash, "Tiền mặt (Cash - Thanh toán khi nhận món)"));
+        _cboPayment.Items.Add(new PaymentOption(PaymentMethod.PayOS, "Chuyển khoản QR (PayOS)"));
+        _cboPayment.SelectedIndex = 0;
 
         var lblNote = new Label
         {
-            Text = "Ghi chú đơn hàng:",
+            Text = "Ghi chú thêm cho món:",
             Font = AppFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
-            Location = new Point(24, 260),
+            Location = new Point(24, 268),
             AutoSize = true
         };
 
         _txtNote = new TextBox
         {
             Font = AppFonts.Body,
-            Location = new Point(24, 286),
+            Location = new Point(24, 294),
             Size = new Size(432, 56),
             Multiline = true,
             Text = _initialNote
         };
 
-        // Khung tóm tắt tiền
         decimal subtotal = _items.Sum(i => i.TotalPrice);
         decimal finalTotal = Math.Max(0m, subtotal - _discountAmount);
 
         var summaryPanel = new Panel
         {
             BackColor = AppColors.Surface,
-            Location = new Point(24, 358),
+            Location = new Point(24, 366),
             Size = new Size(432, 118),
             BorderStyle = BorderStyle.FixedSingle
         };
@@ -214,7 +216,7 @@ public partial class CheckoutForm : Form
             Text = "Quay lại",
             Font = AppFonts.BodyBold,
             Size = new Size(130, 42),
-            Location = new Point(182, 494),
+            Location = new Point(182, 504),
             FlatStyle = FlatStyle.Flat,
             BackColor = AppColors.Surface,
             ForeColor = AppColors.TextPrimary,
@@ -227,7 +229,7 @@ public partial class CheckoutForm : Form
             Text = "Xác nhận đặt đơn",
             Font = AppFonts.BodyBold,
             Size = new Size(134, 42),
-            Location = new Point(322, 494),
+            Location = new Point(322, 504),
             FlatStyle = FlatStyle.Flat,
             BackColor = AppColors.Primary,
             ForeColor = Color.White,
@@ -238,9 +240,23 @@ public partial class CheckoutForm : Form
 
         Controls.AddRange([
             lblTitle, lblOrderType, _rbTakeaway, _rbDineIn,
-            _lblTableCaption, _cboTable, lblPayment, lblPaymentValue,
+            _lblTableCaption, _cboTable, lblPayment, _cboPayment,
             lblNote, _txtNote, summaryPanel, _btnCancel, _btnConfirm
         ]);
+    }
+
+    private async Task LoadTablesAsync()
+    {
+        var result = await _orderApi.GetTablesAsync();
+        if (result.Success && result.Data is { Count: > 0 })
+        {
+            _cboTable.Items.Clear();
+            foreach (var t in result.Data)
+            {
+                _cboTable.Items.Add(new TableOption(t.TableID, $"Bàn {t.TableNumber} ({t.Capacity} chỗ)"));
+            }
+            _cboTable.SelectedIndex = 0;
+        }
     }
 
     private async Task SubmitOrderAsync()
@@ -259,57 +275,56 @@ public partial class CheckoutForm : Form
         {
             bool isDineIn = _rbDineIn.Checked;
             int? tableId = isDineIn && _cboTable.SelectedItem is TableOption opt ? opt.Id : null;
+            var paymentMethod = _cboPayment.SelectedItem is PaymentOption payOpt
+                ? payOpt.Method
+                : PaymentMethod.Cash;
+            string orderNote = _txtNote.Text.Trim();
 
-            var payload = new
+            var request = new CreateOrderRequest
             {
-                orderType = isDineIn ? "DineIn" : "Takeaway",
-                paymentMethod = "Cash",
-                voucherCode = _voucherCode,
-                note = _txtNote.Text.Trim(),
-                tableId,
-                items = _items.Select(i => new
+                OrderType = isDineIn ? OrderType.DineIn : OrderType.Takeaway,
+                PaymentMethod = paymentMethod,
+                TableID = tableId,
+                Items = _items.Select((i, idx) =>
                 {
-                    productId = i.ProductID,
-                    quantity = i.Quantity,
-                    size = i.Size,
-                    sugarLevel = i.SugarLevel,
-                    iceLevel = i.IceLevel,
-                    note = i.Note,
-                    toppingNames = i.Toppings?.Select(t => t.ToppingName).ToList() ?? new List<string>()
-                }).ToList()
+                    var itemNote = i.Note.Trim();
+                    if (idx == 0 && !string.IsNullOrWhiteSpace(orderNote))
+                    {
+                        itemNote = string.IsNullOrWhiteSpace(itemNote) ? orderNote : $"{itemNote} | {orderNote}";
+                    }
+                    return new CreateOrderItemRequest
+                    {
+                        ProductID = i.ProductID,
+                        Quantity = i.Quantity,
+                        Size = i.ToDrinkSize(),
+                        SugarLevel = i.ToSugarLevel(),
+                        IceLevel = i.ToIceLevel(),
+                        Note = string.IsNullOrWhiteSpace(itemNote) ? null : itemNote,
+                        ToppingIDs = i.Toppings?
+                            .Where(t => t.ToppingID > 0)
+                            .Select(t => t.ToppingID)
+                            .Distinct()
+                            .ToArray() ?? []
+                    };
+                }).ToArray()
             };
 
-            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/orders")
+            var result = await _orderApi.CreateOrderAsync(request);
+            if (!result.Success || result.Data is null)
             {
-                Content = JsonContent.Create(payload)
-            };
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SessionManager.Current.AccessToken);
-
-            using var res = await SharedHttp.SendAsync(req);
-            var body = await res.Content.ReadAsStringAsync();
-
-            if (!res.IsSuccessStatusCode)
-            {
-                MessageBox.Show(
-                    $"Không thể tạo đơn hàng (HTTP {(int)res.StatusCode}):\n{ExtractErrorMessage(body, body)}",
-                    "Lỗi đặt đơn",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
+                MessageBox.Show(result.Message, "Lỗi đặt đơn", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
+            CreatedOrder = result.Data;
             MessageBox.Show(
-                "Đặt đơn thành công! Quán đã nhận được đơn hàng của bạn.",
+                $"Đặt đơn #{result.Data.OrderID} thành công! Quán đã nhận được đơn hàng của bạn.",
                 "Hoàn tất thanh toán",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
             DialogResult = DialogResult.OK;
             Close();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Không thể kết nối máy chủ: {ex.Message}", "Lỗi mạng", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -319,35 +334,13 @@ public partial class CheckoutForm : Form
         }
     }
 
-    private static string ExtractErrorMessage(string jsonBody, string fallback)
-    {
-        if (string.IsNullOrWhiteSpace(jsonBody)) return fallback;
-        try
-        {
-            using var doc = JsonDocument.Parse(jsonBody);
-            if (doc.RootElement.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var key in new[] { "message", "title", "error", "detail" })
-                {
-                    foreach (var prop in doc.RootElement.EnumerateObject())
-                    {
-                        if (string.Equals(prop.Name, key, StringComparison.OrdinalIgnoreCase) &&
-                            prop.Value.ValueKind == JsonValueKind.String)
-                        {
-                            return prop.Value.GetString() ?? fallback;
-                        }
-                    }
-                }
-            }
-        }
-        catch
-        {
-        }
-        return fallback;
-    }
-
     private sealed record TableOption(int Id, string Name)
     {
         public override string ToString() => Name;
+    }
+
+    private sealed record PaymentOption(PaymentMethod Method, string DisplayName)
+    {
+        public override string ToString() => DisplayName;
     }
 }

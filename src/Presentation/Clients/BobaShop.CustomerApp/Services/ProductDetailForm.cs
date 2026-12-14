@@ -1,8 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using BobaShop.Application.DTOs.Menu;
 using BobaShop.ClientNetworkLogic.Helpers;
+using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.CustomerApp.Services;
 
 namespace BobaShop.CustomerApp.Forms
@@ -10,15 +14,16 @@ namespace BobaShop.CustomerApp.Forms
     public partial class picProduct : Form
     {
         private readonly MenuProduct? _product;
+        private readonly OrderApiService _orderApi = new();
+        private IReadOnlyList<ToppingDto> _apiToppings = Array.Empty<ToppingDto>();
         private int _quantity = 1;
 
-        // Constructor mặc định cho Visual Studio Designer
         public picProduct()
         {
             InitializeComponent();
+            FormClosed += (_, _) => _orderApi.Dispose();
         }
 
-        // Constructor nhận dữ liệu món và ảnh tương ứng khi khách bấm vào thẻ món
         public picProduct(MenuProduct product, Image? image) : this()
         {
             _product = product ?? throw new ArgumentNullException(nameof(product));
@@ -30,7 +35,6 @@ namespace BobaShop.CustomerApp.Forms
             pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
             pictureBox1.Image = image ?? Properties.Resources.Cach_pha_tra_sua_hoa_nhai_ngon_la_mieng;
 
-            // Gắn giá phụ thu lên nhãn để khách dễ thấy
             rbSizeS.Text = "S (+0đ)";
             rbSizeM.Text = "M (+5.000đ)";
             rbSizeL.Text = "L (+10.000đ)";
@@ -41,7 +45,6 @@ namespace BobaShop.CustomerApp.Forms
             chkPudding.Text = "Pudding (+7k)";
             chkKemCheese.Text = "Kem Cheese (+10k)";
 
-            // Gắn sự kiện thay đổi tùy chọn để cập nhật tổng tiền trên nút Thêm vào giỏ
             rbSizeS.CheckedChanged += Option_CheckedChanged;
             rbSizeM.CheckedChanged += Option_CheckedChanged;
             rbSizeL.CheckedChanged += Option_CheckedChanged;
@@ -59,9 +62,8 @@ namespace BobaShop.CustomerApp.Forms
             UpdateTotalDisplay();
         }
 
-        private void picProduct_Load(object sender, EventArgs e)
+        private async void picProduct_Load(object sender, EventArgs e)
         {
-            // Bỏ chọn mặc định ở nhóm Topping (vì RadioButton trong GroupBox tự tick cái đầu tiên)
             if (_product is not null)
             {
                 chkTranChauDen.Checked = false;
@@ -70,13 +72,45 @@ namespace BobaShop.CustomerApp.Forms
                 chkPudding.Checked = false;
                 chkKemCheese.Checked = false;
                 UpdateTotalDisplay();
+                await LoadApiToppingsAsync();
             }
         }
 
-        private void Option_CheckedChanged(object? sender, EventArgs e)
+        private async Task LoadApiToppingsAsync()
         {
-            UpdateTotalDisplay();
+            var res = await _orderApi.GetToppingsAsync();
+            if (res.Success && res.Data is not null)
+            {
+                _apiToppings = res.Data;
+                BindToppingLabel(chkTranChauDen, "Trân châu đen");
+                BindToppingLabel(chkTranChauTrang, "Trân châu trắng");
+                BindToppingLabel(chkThachDua, "Thạch dừa");
+                BindToppingLabel(chkPudding, "Pudding");
+                BindToppingLabel(chkKemCheese, "Kem Cheese");
+                UpdateTotalDisplay();
+            }
         }
+
+        private void BindToppingLabel(CheckBox chk, string name)
+        {
+            var match = _apiToppings.FirstOrDefault(t =>
+                t.ToppingName.Contains(name, StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(t.ToppingName, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+                chk.Text = $"{match.ToppingName} (+{match.Price / 1000m:0}k)";
+        }
+
+        private CartTopping ResolveTopping(string name, int fallbackId, decimal fallbackPrice)
+        {
+            var match = _apiToppings.FirstOrDefault(t =>
+                t.ToppingName.Contains(name, StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(t.ToppingName, StringComparison.OrdinalIgnoreCase));
+            return match is not null
+                ? new CartTopping { ToppingID = match.ToppingID, ToppingName = match.ToppingName, Price = match.Price }
+                : new CartTopping { ToppingID = fallbackId, ToppingName = name, Price = fallbackPrice };
+        }
+
+        private void Option_CheckedChanged(object? sender, EventArgs e) => UpdateTotalDisplay();
 
         private void BtnMinus_Click(object? sender, EventArgs e)
         {
@@ -105,11 +139,11 @@ namespace BobaShop.CustomerApp.Forms
         private List<CartTopping> GetSelectedToppings()
         {
             var toppings = new List<CartTopping>();
-            if (chkTranChauDen.Checked) toppings.Add(new CartTopping { ToppingName = "Trân châu đen", Price = 5000m });
-            if (chkTranChauTrang.Checked) toppings.Add(new CartTopping { ToppingName = "Trân châu trắng", Price = 6000m });
-            if (chkThachDua.Checked) toppings.Add(new CartTopping { ToppingName = "Thạch dừa", Price = 5000m });
-            if (chkPudding.Checked) toppings.Add(new CartTopping { ToppingName = "Pudding", Price = 7000m });
-            if (chkKemCheese.Checked) toppings.Add(new CartTopping { ToppingName = "Kem Cheese", Price = 10000m });
+            if (chkTranChauDen.Checked) toppings.Add(ResolveTopping("Trân châu đen", 1, 5000m));
+            if (chkTranChauTrang.Checked) toppings.Add(ResolveTopping("Trân châu trắng", 2, 6000m));
+            if (chkThachDua.Checked) toppings.Add(ResolveTopping("Thạch dừa", 3, 5000m));
+            if (chkPudding.Checked) toppings.Add(ResolveTopping("Pudding", 4, 7000m));
+            if (chkKemCheese.Checked) toppings.Add(ResolveTopping("Kem Cheese", 5, 10000m));
             return toppings;
         }
 
@@ -117,12 +151,7 @@ namespace BobaShop.CustomerApp.Forms
         {
             if (_product is null) return;
 
-            decimal toppingTotal = 0m;
-            foreach (var t in GetSelectedToppings())
-            {
-                toppingTotal += t.Price;
-            }
-
+            decimal toppingTotal = GetSelectedToppings().Sum(t => t.Price);
             decimal unitPrice = _product.Price + GetSizeExtraPrice() + toppingTotal;
             decimal total = unitPrice * _quantity;
 
@@ -135,16 +164,8 @@ namespace BobaShop.CustomerApp.Forms
             if (_product is null) return;
 
             string size = rbSizeL.Checked ? "L" : rbSizeM.Checked ? "M" : "S";
-
-            string sugar = rbSugar100.Checked ? "100%"
-                         : rbSugar70.Checked ? "70%"
-                         : rbSugar50.Checked ? "50%"
-                         : "0%";
-
-            string ice = rbIce100.Checked ? "100%"
-                       : rbIce70.Checked ? "70%"
-                       : rbIce50.Checked ? "50%"
-                       : "0%";
+            string sugar = rbSugar100.Checked ? "100%" : rbSugar70.Checked ? "70%" : rbSugar50.Checked ? "50%" : "0%";
+            string ice = rbIce100.Checked ? "100%" : rbIce70.Checked ? "70%" : rbIce50.Checked ? "50%" : "0%";
 
             var item = new CartItem
             {
