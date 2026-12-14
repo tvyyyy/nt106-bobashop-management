@@ -2,13 +2,16 @@ using BobaShop.Application.Auth;
 using BobaShop.Application.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BobaShop.WebAPI.Controllers;
+using BobaShop.Application.Common.Constants;
+using Microsoft.AspNetCore.Authorization;
+
+namespace BobaShop.WebAPI.Controllers.Customer;
 
 [ApiController]
-[Route("api/auth")]
+[Route(ApiRoutes.Auth.Base)]
 public class AuthController(IAuthService auth) : ControllerBase
 {
-    [HttpPost("register")]
+    [HttpPost(ApiRoutes.Auth.Register)]
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.FullName) || request.FullName.Length > 100 || !AuthValidation.ValidEmail(request.Email) || !AuthValidation.ValidPhone(request.Phone) || !AuthValidation.StrongPassword(request.Password))
@@ -18,7 +21,7 @@ public class AuthController(IAuthService auth) : ControllerBase
         return StatusCode(StatusCodes.Status201Created, ApiResponse<RegisterResponse>.Ok("Đăng ký thành công.", result));
     }
 
-    [HttpPost("login")]
+    [HttpPost(ApiRoutes.Auth.Login)]
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
         if (!AuthValidation.ValidEmail(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -27,6 +30,13 @@ public class AuthController(IAuthService auth) : ControllerBase
         return result is null
             ? Unauthorized(ApiResponse<object>.Fail("Email hoặc mật khẩu không đúng."))
             : Ok(ApiResponse<LoginResponse>.Ok("Đăng nhập thành công.", result));
+    }
+
+    [Authorize, HttpGet(ApiRoutes.Auth.Me)]
+    public async Task<IActionResult> Me(CancellationToken ct)
+    {
+        if (!int.TryParse(User.FindFirst("sub")?.Value, out var id)) return Unauthorized();
+        return Ok(ApiResponse<UserDto>.Ok("Thông tin tài khoản.", await auth.GetCurrentUserAsync(id, ct)));
     }
 
     [HttpPost("forgot-password")]

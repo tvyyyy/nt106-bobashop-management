@@ -164,4 +164,7 @@ public sealed class RecommendationService : IRecommendationService
 
     private sealed record HistoryRow(int ProductID, int CategoryID, string Name, decimal Price,
         string? ImageURL, bool IsAvailable, DrinkSize Size, SugarLevel SugarLevel, IceLevel IceLevel, long Quantity);
+
+    public Task<IReadOnlyList<RecommendedProductDto>> GetFrequentlyBoughtTogetherAsync(int productId, CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<RecommendedProductDto>>(Array.Empty<RecommendedProductDto>());
 }

@@ -14,11 +14,11 @@ public static class DependencyInjection
         {
             Issuer = section["Issuer"] ?? "BobaShop",
             Audience = section["Audience"] ?? "BobaShop.Clients",
-            Key = section["Key"] ?? string.Empty,
+            Key = section["Secret"] ?? section["Key"] ?? string.Empty,
             ExpiryMinutes = int.TryParse(section["ExpiryMinutes"], out var minutes) ? minutes : 60
         };
         services.AddSingleton(settings);
-        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<IOtpGenerator, OtpGenerator>();

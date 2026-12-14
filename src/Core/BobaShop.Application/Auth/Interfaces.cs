@@ -6,6 +6,7 @@ public interface IAuthService
 {
     Task<RegisterResponse?> RegisterAsync(RegisterRequest request, CancellationToken ct);
     Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken ct);
+    Task<UserDto> GetCurrentUserAsync(int id, CancellationToken ct);
     Task ForgotPasswordAsync(string email, CancellationToken ct);
     Task<bool> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct);
 }
@@ -29,4 +30,10 @@ public interface IEmailSender
 public interface IOtpGenerator
 {
     string Generate();
+}
+
+public interface IPasswordResetService
+{
+    Task ForgotPasswordAsync(string email, CancellationToken ct);
+    Task<bool> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct);
 }

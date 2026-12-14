@@ -13,6 +13,8 @@ public interface IRecommendationService
     Task<IReadOnlyList<RecommendedProductDto>> GetNewArrivalsAsync(
         int? topN = null, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<RecommendedProductDto>> GetFrequentlyBoughtTogetherAsync(int productId, CancellationToken ct);
+
     Task<IReadOnlyList<RecommendedProductDto>> GetForUserAsync(
         int userId, int? topN = null, CancellationToken cancellationToken = default);
 }

@@ -9,6 +9,8 @@ public sealed class RecommendationOptions
     public int TopN { get; set; } = 8;
     public int PopularDays { get; set; } = 7;
     public int NewArrivalDays { get; set; } = 14;
+    public int PopularLongDays { get; set; } = 30;
+    public int MinCoPurchaseSupport { get; set; } = 2;
     public int MinReviews { get; set; } = 5;
     public int MinOrdersForPersonal { get; set; } = 3;
 
