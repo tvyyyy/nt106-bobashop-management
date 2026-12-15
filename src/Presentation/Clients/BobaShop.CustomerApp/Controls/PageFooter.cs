@@ -103,7 +103,7 @@ public class PageFooter : Control
         };
         graphics.DrawString(
             Note,
-            AppFonts.Caption,
+            CustomerFonts.Caption,
             textBrush,
             new RectangleF(padding, noteTop, contentWidth, UiScale.Px(NoteAreaHeight)),
             noteFormat);
@@ -118,14 +118,14 @@ public class PageFooter : Control
         }
 
         float y = top;
-        var headingSize = graphics.MeasureString(column.Heading, AppFonts.BodyBold, width);
-        graphics.DrawString(column.Heading, AppFonts.BodyBold, brush, new RectangleF(x, y, width, headingSize.Height));
+        var headingSize = graphics.MeasureString(column.Heading, CustomerFonts.BodyBold, width);
+        graphics.DrawString(column.Heading, CustomerFonts.BodyBold, brush, new RectangleF(x, y, width, headingSize.Height));
         y += headingSize.Height + UiScale.Px(HeadingGap);
 
         foreach (var item in column.Items)
         {
-            var itemSize = graphics.MeasureString(item, AppFonts.Body, width);
-            graphics.DrawString(item, AppFonts.Body, brush, new RectangleF(x, y, width, itemSize.Height + 1F));
+            var itemSize = graphics.MeasureString(item, CustomerFonts.Body, width);
+            graphics.DrawString(item, CustomerFonts.Body, brush, new RectangleF(x, y, width, itemSize.Height + 1F));
             y += itemSize.Height + UiScale.Px(ItemGap);
         }
     }

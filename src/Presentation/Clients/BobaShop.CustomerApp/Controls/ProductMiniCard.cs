@@ -38,7 +38,7 @@ namespace BobaShop.CustomerApp.Controls
             lblProductName = new Label
             {
                 Text = "Trà Sữa Trân Châu",
-                Font = new Font("Segoe UI", 11, FontStyle.Bold),
+                Font = CustomerFonts.Create(11, FontStyle.Bold),
                 ForeColor = AppColors.TextPrimary,
                 Location = new Point(15, 150),
                 Size = new Size(150, 40),
@@ -49,7 +49,7 @@ namespace BobaShop.CustomerApp.Controls
             lblPrice = new Label
             {
                 Text = "35.000đ",
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = CustomerFonts.Create(12, FontStyle.Bold),
                 ForeColor = AppColors.Primary,
                 Location = new Point(15, 190),
                 Size = new Size(150, 25)
@@ -57,18 +57,13 @@ namespace BobaShop.CustomerApp.Controls
             this.Controls.Add(lblPrice);
         }
 
-        // CẬP NHẬT: Thêm Image productImage vào tham số
-        public void SetData(string name, decimal price, string reason, Image productImage)
+        public void SetData(string name, decimal price, string reason, Image? productImage)
         {
             lblProductName.Text = name;
             lblPrice.Text = price.ToString("N0") + "đ";
             _reasonText = reason;
 
-            // Gán ảnh nếu có truyền vào
-            if (productImage != null)
-            {
-                picProductImage.Image = productImage;
-            }
+            picProductImage.Image = productImage;
 
             this.Invalidate();
         }
@@ -88,7 +83,7 @@ namespace BobaShop.CustomerApp.Controls
 
             if (!string.IsNullOrEmpty(_reasonText))
             {
-                using (Font font = new Font("Segoe UI", 8, FontStyle.Bold))
+                using (Font font = CustomerFonts.Create(8, FontStyle.Bold))
                 using (Brush brush = new SolidBrush(AppColors.Accent))
                 {
                     SizeF textSize = e.Graphics.MeasureString(_reasonText, font);

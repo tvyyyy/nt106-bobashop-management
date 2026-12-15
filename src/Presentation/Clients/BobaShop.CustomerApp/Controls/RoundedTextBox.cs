@@ -53,7 +53,7 @@ namespace BobaShop.CustomerApp.Controls
             _innerTextBox.BorderStyle = BorderStyle.None;
             _innerTextBox.BackColor = FillColor;
             _innerTextBox.ForeColor = Color.White;
-            _innerTextBox.Font = new Font("Segoe UI", 10.5F);
+            _innerTextBox.Font = CustomerFonts.Create(10.5F);
             _innerTextBox.Dock = DockStyle.Fill;
             _innerTextBox.TextChanged += (s, e) => OnTextChanged(e);
 

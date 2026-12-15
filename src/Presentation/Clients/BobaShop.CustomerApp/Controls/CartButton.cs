@@ -41,9 +41,11 @@ public class CartButton : Control
         BackColor = AppColors.Surface;
         Cursor = Cursors.Hand;
         TabStop = true;
+        AccessibleName = "Giỏ hàng";
+        AccessibleRole = AccessibleRole.PushButton;
 
         _iconFont = new Font(IconFontFamily, IconPointSize, FontStyle.Regular);
-        _badgeFont = new Font(AppFonts.BodyBold.FontFamily, BadgePointSize, FontStyle.Bold);
+        _badgeFont = new Font(CustomerFonts.BodyBold.FontFamily, BadgePointSize, FontStyle.Bold);
         Size = new Size(UiScale.Px(ButtonSize), UiScale.Px(ButtonSize));
     }
 
@@ -61,6 +63,7 @@ public class CartButton : Control
             }
 
             _count = count;
+            AccessibleName = count == 0 ? "Giỏ hàng" : $"Giỏ hàng, {count} món";
             Invalidate();
         }
     }

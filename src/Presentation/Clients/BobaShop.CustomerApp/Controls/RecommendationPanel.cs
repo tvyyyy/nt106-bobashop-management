@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using BobaShop.Application.Recommendations.Dtos;
 using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.ClientNetworkLogic.Theme;
+using BobaShop.CustomerApp.Services;
 
 namespace BobaShop.CustomerApp.Controls
 {
@@ -39,7 +40,7 @@ namespace BobaShop.CustomerApp.Controls
                 var lblEmpty = new Label
                 {
                     Text = "Chưa có gợi ý nào",
-                    Font = new Font("Segoe UI", 10, FontStyle.Italic),
+                    Font = CustomerFonts.Create(10, FontStyle.Italic),
                     ForeColor = AppColors.TextSecondary,
                     AutoSize = true,
                     Margin = new Padding(20)
@@ -51,7 +52,7 @@ namespace BobaShop.CustomerApp.Controls
             foreach (var item in data)
             {
                 var card = new ProductMiniCard();
-                Image? img = apiClient.LoadImage(item.ImageURL);
+                var img = ProductImages.Find(item.Name) ?? apiClient.LoadImage(item.ImageURL);
                 card.SetData(item.Name, item.Price, item.Reason, img);
 
                 void OnCardClick(object? s, EventArgs e) => ProductClicked?.Invoke(this, item);

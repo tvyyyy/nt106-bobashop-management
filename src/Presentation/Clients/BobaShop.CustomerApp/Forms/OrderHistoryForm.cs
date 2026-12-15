@@ -1,3 +1,4 @@
+using BobaShop.CustomerApp.Services;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -137,7 +138,7 @@ namespace BobaShop.CustomerApp.Forms
                 {
                     AutoSize = false,
                     Size = new Size(Math.Max(220, flpOrders.ClientSize.Width - 20), 90),
-                    Font = new Font("Segoe UI", 9.8F, FontStyle.Italic),
+                    Font = CustomerFonts.Create(9.8F, FontStyle.Italic),
                     ForeColor = Color.FromArgb(120, 125, 132),
                     Text = "Tài khoản này chưa có đơn hàng nào.",
                     TextAlign = ContentAlignment.MiddleCenter,
@@ -160,12 +161,12 @@ namespace BobaShop.CustomerApp.Forms
             row.Paint += (_, e) => { e.Graphics.SmoothingMode = SmoothingMode.AntiAlias; using var path = CreateRoundRect(new Rectangle(0, 0, row.Width - 1, row.Height - 1), 8); using var pen = new Pen(isSelected ? Color.FromArgb(168, 208, 148) : Color.FromArgb(230, 233, 238), 1.2f); e.Graphics.DrawPath(pen, path); };
 
             var localTime = order.CreatedAt.Kind == DateTimeKind.Utc ? order.CreatedAt.ToLocalTime() : order.CreatedAt;
-            var lblId = new Label { AutoSize = true, Font = new Font("Segoe UI", 10.5F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = $"#{order.OrderID}", Location = new Point(14, 14) };
-            var lblDate = new Label { AutoSize = true, Font = new Font("Segoe UI", 9F), ForeColor = Color.FromArgb(95, 100, 108), Text = $"{localTime:dd/MM/yyyy HH:mm}", Location = new Point(14, 44) };
+            var lblId = new Label { AutoSize = true, Font = CustomerFonts.Create(10.5F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = $"#{order.OrderID}", Location = new Point(14, 14) };
+            var lblDate = new Label { AutoSize = true, Font = CustomerFonts.Create(9F), ForeColor = Color.FromArgb(95, 100, 108), Text = $"{localTime:dd/MM/yyyy HH:mm}", Location = new Point(14, 44) };
             var (stText, stBg, stFg) = GetStatusStyle(order.Status);
-            var lblBadge = new Label { AutoSize = false, Size = new Size(134, 24), BackColor = stBg, ForeColor = stFg, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), Text = stText, TextAlign = ContentAlignment.MiddleCenter, Location = new Point(row.Width - 146, 12), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var lblBadge = new Label { AutoSize = false, Size = new Size(134, 24), BackColor = stBg, ForeColor = stFg, Font = CustomerFonts.Create(8.5F, FontStyle.Bold), Text = stText, TextAlign = ContentAlignment.MiddleCenter, Location = new Point(row.Width - 146, 12), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             ApplyRoundRegion(lblBadge, 12);
-            var lblPrice = new Label { AutoSize = false, Size = new Size(134, 22), Font = new Font("Segoe UI", 10F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = Formatter.Currency(order.FinalAmount), TextAlign = ContentAlignment.MiddleRight, Location = new Point(row.Width - 146, 43), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var lblPrice = new Label { AutoSize = false, Size = new Size(134, 22), Font = CustomerFonts.Create(10F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = Formatter.Currency(order.FinalAmount), TextAlign = ContentAlignment.MiddleRight, Location = new Point(row.Width - 146, 43), Anchor = AnchorStyles.Top | AnchorStyles.Right };
 
             void Pick(object? _, EventArgs __) => _ = SelectOrderAsync(order.OrderID);
             row.Click += Pick;
@@ -209,16 +210,16 @@ namespace BobaShop.CustomerApp.Forms
             panel.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(235, 237, 240)); e.Graphics.DrawLine(pen, 0, panel.Height - 1, panel.Width, panel.Height - 1); };
             var pic = new PictureBox { Size = new Size(84, 90), Location = new Point(22, 16), SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(245, 240, 232) };
             ApplyRoundRegion(pic, 10);
-            var img = TryLoadDrinkImage(null);
+            var img = ProductImages.Find(item.ProductName);
             if (img is not null) pic.Image = img; else pic.Paint += (_, e) => DrawCupPlaceholder(e.Graphics, pic.ClientRectangle);
 
             string toppingsText = item.Toppings.Count > 0 ? string.Join(", ", item.Toppings.Select(t => t.ToppingName)) : "Không có";
             string noteText = string.IsNullOrWhiteSpace(item.Note) ? "Không có" : item.Note;
-            var lblName = new Label { AutoSize = true, Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = item.ProductName, Location = new Point(124, 15) };
-            var lblOptions = new Label { AutoSize = true, Font = new Font("Segoe UI", 9.5F), ForeColor = Color.FromArgb(95, 100, 108), Text = $"Size: {item.Size}  |  Đường: {FormatSugar(item.SugarLevel)}  |  Đá: {FormatIce(item.IceLevel)}\nTopping: {toppingsText}\nGhi chú: {noteText}", Location = new Point(124, 42) };
+            var lblName = new Label { AutoSize = true, Font = CustomerFonts.Create(11F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = item.ProductName, Location = new Point(124, 15) };
+            var lblOptions = new Label { AutoSize = true, Font = CustomerFonts.Create(9.5F), ForeColor = Color.FromArgb(95, 100, 108), Text = $"Size: {item.Size}  |  Đường: {FormatSugar(item.SugarLevel)}  |  Đá: {FormatIce(item.IceLevel)}\nTopping: {toppingsText}\nGhi chú: {noteText}", Location = new Point(124, 42) };
             decimal lineTotal = (item.UnitPrice + item.Toppings.Sum(t => t.Price)) * item.Quantity;
-            var lblPrice = new Label { AutoSize = false, Size = new Size(110, 26), Font = new Font("Segoe UI", 11F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = Formatter.Currency(lineTotal), TextAlign = ContentAlignment.MiddleRight, Location = new Point(width - 130, 15), Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            var lblQty = new Label { AutoSize = false, Size = new Size(45, 26), Font = new Font("Segoe UI", 10.5F), ForeColor = Color.FromArgb(60, 65, 72), Text = $"x{item.Quantity}", TextAlign = ContentAlignment.MiddleRight, Location = new Point(width - 180, 15), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var lblPrice = new Label { AutoSize = false, Size = new Size(110, 26), Font = CustomerFonts.Create(11F, FontStyle.Bold), ForeColor = Color.FromArgb(28, 32, 36), Text = Formatter.Currency(lineTotal), TextAlign = ContentAlignment.MiddleRight, Location = new Point(width - 130, 15), Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var lblQty = new Label { AutoSize = false, Size = new Size(45, 26), Font = CustomerFonts.Create(10.5F), ForeColor = Color.FromArgb(60, 65, 72), Text = $"x{item.Quantity}", TextAlign = ContentAlignment.MiddleRight, Location = new Point(width - 180, 15), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             panel.Controls.AddRange(new Control[] { pic, lblName, lblOptions, lblQty, lblPrice });
             return panel;
         }
@@ -247,24 +248,6 @@ namespace BobaShop.CustomerApp.Forms
             OrderStatus.Cancelled => ("Đã hủy", Color.FromArgb(254, 226, 226), Color.FromArgb(185, 28, 28)),
             _ => (status.ToString(), Color.FromArgb(235, 235, 235), Color.FromArgb(60, 60, 60))
         };
-
-        private static Image? TryLoadDrinkImage(string? fileName)
-        {
-            var resDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources");
-            var candidates = string.IsNullOrWhiteSpace(fileName)
-                ? new[] { "milk_tea.png", "milk_tea.jpg", "download1.jpg" }
-                : new[] { fileName, "milk_tea.png", "download1.jpg" };
-
-            foreach (var name in candidates)
-            {
-                var full = Path.Combine(resDir, name);
-                if (File.Exists(full))
-                {
-                    try { return Image.FromFile(full); } catch { }
-                }
-            }
-            return null;
-        }
 
         private static void DrawCupPlaceholder(Graphics g, Rectangle rect)
         {

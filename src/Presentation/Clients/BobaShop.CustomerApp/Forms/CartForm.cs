@@ -47,7 +47,7 @@ namespace BobaShop.CustomerApp.Forms
                 flpCartItems.Controls.Add(new Label
                 {
                     Text = "Giỏ hàng của bạn đang trống. Hãy chọn thêm trà sữa nhé!",
-                    Font = new Font("Segoe UI", 11F, FontStyle.Italic),
+                    Font = CustomerFonts.Create(11F, FontStyle.Italic),
                     ForeColor = Color.FromArgb(110, 125, 105),
                     Size = new Size(rowWidth, 180),
                     TextAlign = ContentAlignment.MiddleCenter

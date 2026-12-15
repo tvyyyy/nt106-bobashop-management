@@ -18,6 +18,7 @@ static class Program
     {
         // https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
+        System.Windows.Forms.Application.SetDefaultFont(CustomerFonts.Body);
 
         try
         {

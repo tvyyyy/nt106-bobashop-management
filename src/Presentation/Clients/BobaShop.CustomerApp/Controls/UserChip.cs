@@ -41,7 +41,7 @@ public class UserChip : Control
         // Bề rộng vừa khít hình tròn và tên, tên quá dài thì cắt bằng dấu ba chấm.
         var nameWidth = Math.Min(
             UiScale.Px(MaxNameWidth),
-            TextRenderer.MeasureText(_displayName, AppFonts.BodyBold).Width);
+            TextRenderer.MeasureText(_displayName, CustomerFonts.BodyBold).Width);
         Size = new Size(
             UiScale.Px(AvatarSize) + UiScale.Px(AvatarTextGap) + nameWidth + UiScale.Px(RightPadding),
             UiScale.Px(AvatarSize) + UiScale.Px(4));
@@ -106,7 +106,7 @@ public class UserChip : Control
             LineAlignment = StringAlignment.Center,
             FormatFlags = StringFormatFlags.NoWrap,
         };
-        graphics.DrawString(_initials, AppFonts.BodyBold, initialsBrush, avatarBounds, centered);
+        graphics.DrawString(_initials, CustomerFonts.BodyBold, initialsBrush, avatarBounds, centered);
 
         // Tên khách, căn giữa theo chiều dọc với hình tròn.
         var textLeft = avatarSize + UiScale.Px(AvatarTextGap);
@@ -114,7 +114,7 @@ public class UserChip : Control
         TextRenderer.DrawText(
             graphics,
             _displayName,
-            AppFonts.BodyBold,
+            CustomerFonts.BodyBold,
             textBounds,
             accent,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis

@@ -40,7 +40,7 @@ public class MenuPage : Panel
         _lblTitle = new Label
         {
             AutoSize = true,
-            Font = AppFonts.Title,
+            Font = CustomerFonts.Title,
             ForeColor = AppColors.TextPrimary,
             Text = "Thực đơn",
             UseMnemonic = false,
@@ -56,7 +56,7 @@ public class MenuPage : Panel
         _lblStatus = new Label
         {
             AutoSize = true,
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextSecondary,
             UseMnemonic = false,
             Visible = false,
@@ -140,7 +140,7 @@ public class MenuPage : Panel
             Padding = new Padding(UiScale.Px(12), 0, UiScale.Px(12), 0),
             Margin = new Padding(0, 0, UiScale.Px(8), UiScale.Px(8)),
             FlatStyle = FlatStyle.Flat,
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             Text = text,
             Tag = categoryId,
             Cursor = Cursors.Hand,

@@ -58,10 +58,10 @@ public class AuthBrandPanel : ImageSlideshow
             graphics.Restore(state);
         }
 
-        var brandSize = graphics.MeasureString(BrandName, AppFonts.Brand);
+        var brandSize = graphics.MeasureString(BrandName, CustomerFonts.Brand);
         graphics.DrawString(
             BrandName,
-            AppFonts.Brand,
+            CustomerFonts.Brand,
             textBrush,
             logoBounds.Right + (LogoTextGap * scale),
             logoBounds.Top + ((logoBounds.Height - brandSize.Height) / 2F));
@@ -73,20 +73,20 @@ public class AuthBrandPanel : ImageSlideshow
         }
 
         var layoutWidth = (int)maxWidth;
-        var subtitleSize = graphics.MeasureString(Subtitle, AppFonts.BodyLarge, layoutWidth);
-        var taglineSize = graphics.MeasureString(Tagline, AppFonts.Hero, layoutWidth);
+        var subtitleSize = graphics.MeasureString(Subtitle, CustomerFonts.BodyLarge, layoutWidth);
+        var taglineSize = graphics.MeasureString(Tagline, CustomerFonts.Hero, layoutWidth);
 
         var subtitleTop = ClientSize.Height - padding - subtitleSize.Height;
         var taglineTop = subtitleTop - (taglineSize.Height * 0.88F);
 
         graphics.DrawString(
             Tagline,
-            AppFonts.Hero,
+            CustomerFonts.Hero,
             textBrush,
             new RectangleF(padding, taglineTop, maxWidth, taglineSize.Height + 1F));
         graphics.DrawString(
             Subtitle,
-            AppFonts.BodyLarge,
+            CustomerFonts.BodyLarge,
             textBrush,
             new RectangleF(padding, subtitleTop, maxWidth, subtitleSize.Height + 1F));
     }

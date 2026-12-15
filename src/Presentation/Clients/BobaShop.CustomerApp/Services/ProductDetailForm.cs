@@ -33,7 +33,7 @@ namespace BobaShop.CustomerApp.Forms
             lblBasePrice.Text = Formatter.Currency(_product.Price);
 
             pictureBox1.SizeMode = PictureBoxSizeMode.Zoom;
-            pictureBox1.Image = image ?? Properties.Resources.Cach_pha_tra_sua_hoa_nhai_ngon_la_mieng;
+            pictureBox1.Image = image ?? ProductImages.Find(product.ProductName);
 
             rbSizeS.Text = "S (+0đ)";
             rbSizeM.Text = "M (+5.000đ)";

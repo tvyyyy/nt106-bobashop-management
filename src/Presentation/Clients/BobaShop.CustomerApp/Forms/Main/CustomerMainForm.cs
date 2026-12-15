@@ -66,7 +66,7 @@ public class CustomerMainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppColors.Background;
         ForeColor = AppColors.TextPrimary;
-        Font = AppFonts.Body;
+        Font = CustomerFonts.Body;
 
         _pnlHeader = new Panel
         {
@@ -88,7 +88,7 @@ public class CustomerMainForm : Form
         _lblBrand = new Label
         {
             AutoSize = true,
-            Font = AppFonts.Brand,
+            Font = CustomerFonts.Brand,
             ForeColor = AppColors.Primary,
             Text = "BobaShop",
             UseMnemonic = false,
@@ -155,6 +155,9 @@ public class CustomerMainForm : Form
         Shown += CustomerMainForm_Shown;
 
         LayoutHeader();
+        CartService.Current.CartChanged += UpdateCartCount;
+        Disposed += (_, _) => CartService.Current.CartChanged -= UpdateCartCount;
+        UpdateCartCount(this, EventArgs.Empty);
     }
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -165,7 +168,7 @@ public class CustomerMainForm : Form
         return new LinkLabel
         {
             AutoSize = true,
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             Text = text,
             LinkColor = AppColors.Primary,
             ActiveLinkColor = AppColors.PrimaryDark,
@@ -270,6 +273,11 @@ public class CustomerMainForm : Form
             _pnlHeader.ClientSize.Height - indicatorHeight,
             _activeNavLink.Width,
             indicatorHeight);
+    }
+
+    private void UpdateCartCount(object? sender, EventArgs e)
+    {
+        _btnCart.Count = CartService.Current.TotalQuantity;
     }
 
     private void BtnCart_Click(object? sender, EventArgs e)

@@ -97,7 +97,7 @@ public class HomePage : Panel
         _lnkViewAll = new LinkLabel
         {
             AutoSize = true,
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             Text = "Xem tất cả thực đơn",
             LinkColor = AppColors.Primary,
             ActiveLinkColor = AppColors.PrimaryDark,
@@ -216,7 +216,7 @@ public class HomePage : Panel
         return new Label
         {
             AutoSize = true,
-            Font = AppFonts.Title,
+            Font = CustomerFonts.Title,
             ForeColor = AppColors.TextPrimary,
             Text = text,
             UseMnemonic = false,
@@ -228,7 +228,7 @@ public class HomePage : Panel
         return new Label
         {
             AutoSize = true,
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextSecondary,
             UseMnemonic = false,
             Visible = false,

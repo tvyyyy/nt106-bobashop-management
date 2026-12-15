@@ -33,7 +33,7 @@ namespace BobaShop.CustomerApp
             Label lblTitle = new Label
             {
                 Text = title,
-                Font = new Font("Segoe UI", 12, FontStyle.Bold),
+                Font = CustomerFonts.Create(12, FontStyle.Bold),
                 ForeColor = AppColors.TextPrimary,
                 Location = new Point(20, yPosition),
                 AutoSize = true

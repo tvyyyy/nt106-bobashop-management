@@ -49,7 +49,7 @@ public partial class CheckoutForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         BackColor = AppColors.Background;
-        ClientSize = new Size(480, 580);
+        ClientSize = new Size(480, 616);
 
         FormClosed += (_, _) => _orderApi.Dispose();
         Load += async (_, _) => await LoadTablesAsync();
@@ -57,7 +57,7 @@ public partial class CheckoutForm : Form
         var lblTitle = new Label
         {
             Text = "XÁC NHẬN ĐƠN HÀNG",
-            Font = AppFonts.Heading,
+            Font = CustomerFonts.Heading,
             ForeColor = AppColors.Primary,
             Location = new Point(24, 20),
             AutoSize = true
@@ -66,7 +66,7 @@ public partial class CheckoutForm : Form
         var lblOrderType = new Label
         {
             Text = "Hình thức nhận món:",
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
             Location = new Point(24, 64),
             AutoSize = true
@@ -75,28 +75,27 @@ public partial class CheckoutForm : Form
         _rbTakeaway = new RadioButton
         {
             Text = "Mang về (Takeaway)",
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextPrimary,
             Location = new Point(28, 92),
-            AutoSize = true,
-            Checked = true
+            AutoSize = true
         };
 
         _rbDineIn = new RadioButton
         {
             Text = "Dùng tại quán (Dine-in)",
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextPrimary,
-            Location = new Point(230, 92),
+            Location = new Point(28, 128),
             AutoSize = true
         };
 
         _lblTableCaption = new Label
         {
             Text = "Chọn bàn phục vụ:",
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
-            Location = new Point(24, 128),
+            Location = new Point(24, 164),
             AutoSize = true,
             Enabled = false
         };
@@ -104,8 +103,8 @@ public partial class CheckoutForm : Form
         _cboTable = new ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = AppFonts.Body,
-            Location = new Point(24, 154),
+            Font = CustomerFonts.Body,
+            Location = new Point(24, 190),
             Size = new Size(432, 32),
             Enabled = false
         };
@@ -125,17 +124,17 @@ public partial class CheckoutForm : Form
         var lblPayment = new Label
         {
             Text = "Phương thức thanh toán:",
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
-            Location = new Point(24, 198),
+            Location = new Point(24, 234),
             AutoSize = true
         };
 
         _cboPayment = new ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = AppFonts.Body,
-            Location = new Point(24, 224),
+            Font = CustomerFonts.Body,
+            Location = new Point(24, 260),
             Size = new Size(432, 32)
         };
         _cboPayment.Items.Add(new PaymentOption(PaymentMethod.Cash, "Tiền mặt (Cash - Thanh toán khi nhận món)"));
@@ -145,16 +144,16 @@ public partial class CheckoutForm : Form
         var lblNote = new Label
         {
             Text = "Ghi chú thêm cho món:",
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
-            Location = new Point(24, 268),
+            Location = new Point(24, 304),
             AutoSize = true
         };
 
         _txtNote = new TextBox
         {
-            Font = AppFonts.Body,
-            Location = new Point(24, 294),
+            Font = CustomerFonts.Body,
+            Location = new Point(24, 330),
             Size = new Size(432, 56),
             Multiline = true,
             Text = _initialNote
@@ -166,7 +165,7 @@ public partial class CheckoutForm : Form
         var summaryPanel = new Panel
         {
             BackColor = AppColors.Surface,
-            Location = new Point(24, 366),
+            Location = new Point(24, 402),
             Size = new Size(432, 118),
             BorderStyle = BorderStyle.FixedSingle
         };
@@ -174,7 +173,7 @@ public partial class CheckoutForm : Form
         var lblCount = new Label
         {
             Text = $"Số lượng món: {_items.Sum(i => i.Quantity)} ly ({_items.Count} loại)",
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextSecondary,
             Location = new Point(14, 12),
             AutoSize = true
@@ -183,7 +182,7 @@ public partial class CheckoutForm : Form
         var lblSub = new Label
         {
             Text = $"Tạm tính: {Formatter.Currency(subtotal)}",
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextPrimary,
             Location = new Point(14, 38),
             AutoSize = true
@@ -194,7 +193,7 @@ public partial class CheckoutForm : Form
             Text = _discountAmount > 0m
                 ? $"Giảm giá ({_voucherCode}): -{Formatter.Currency(_discountAmount)}"
                 : "Giảm giá: 0đ",
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextSecondary,
             Location = new Point(14, 62),
             AutoSize = true
@@ -203,7 +202,7 @@ public partial class CheckoutForm : Form
         var lblTotal = new Label
         {
             Text = $"Thành tiền: {Formatter.Currency(finalTotal)}",
-            Font = AppFonts.Heading,
+            Font = CustomerFonts.Heading,
             ForeColor = AppColors.Primary,
             Location = new Point(14, 86),
             AutoSize = true
@@ -214,9 +213,9 @@ public partial class CheckoutForm : Form
         _btnCancel = new Button
         {
             Text = "Quay lại",
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             Size = new Size(130, 42),
-            Location = new Point(182, 504),
+            Location = new Point(182, 540),
             FlatStyle = FlatStyle.Flat,
             BackColor = AppColors.Surface,
             ForeColor = AppColors.TextPrimary,
@@ -227,9 +226,9 @@ public partial class CheckoutForm : Form
         _btnConfirm = new Button
         {
             Text = "Xác nhận đặt đơn",
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             Size = new Size(134, 42),
-            Location = new Point(322, 504),
+            Location = new Point(322, 540),
             FlatStyle = FlatStyle.Flat,
             BackColor = AppColors.Primary,
             ForeColor = Color.White,
@@ -243,6 +242,7 @@ public partial class CheckoutForm : Form
             _lblTableCaption, _cboTable, lblPayment, _cboPayment,
             lblNote, _txtNote, summaryPanel, _btnCancel, _btnConfirm
         ]);
+        _rbTakeaway.Checked = true;
     }
 
     private async Task LoadTablesAsync()
