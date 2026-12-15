@@ -96,7 +96,7 @@
             btnLogin.BorderRadius = 21;
             btnLogin.FlatAppearance.BorderSize = 0;
             btnLogin.FlatStyle = FlatStyle.Flat;
-            btnLogin.Font = new Font("Be Vietnam Pro", 10F);
+            btnLogin.Font = new Font("Segoe UI", 10F);
             btnLogin.ForeColor = Color.FromArgb(25, 35, 40);
             btnLogin.Location = new Point(112, 278);
             btnLogin.Name = "btnLogin";
@@ -168,7 +168,7 @@
             // label1
             // 
             label1.AutoSize = true;
-            label1.Font = new Font("Be Vietnam Pro", 15F);
+            label1.Font = new Font("Segoe UI", 15F);
             label1.ForeColor = Color.White;
             label1.Location = new Point(199, 9);
             label1.Name = "label1";

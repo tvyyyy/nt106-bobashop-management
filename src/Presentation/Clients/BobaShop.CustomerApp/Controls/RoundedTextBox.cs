@@ -53,11 +53,21 @@ namespace BobaShop.CustomerApp.Controls
             _innerTextBox.BorderStyle = BorderStyle.None;
             _innerTextBox.BackColor = FillColor;
             _innerTextBox.ForeColor = Color.White;
-            _innerTextBox.Font = CustomerFonts.Create(10.5F);
-            _innerTextBox.Dock = DockStyle.Fill;
+            _innerTextBox.Font = CustomerFonts.Body;
             _innerTextBox.TextChanged += (s, e) => OnTextChanged(e);
 
             Controls.Add(_innerTextBox);
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (!Controls.Contains(_innerTextBox)) return;
+
+            int height = _innerTextBox.PreferredHeight;
+            int inset = Math.Min(Padding.Left, ClientSize.Width / 2);
+            _innerTextBox.SetBounds(inset, Math.Max(0, (ClientSize.Height - height) / 2),
+                ClientSize.Width - 2 * inset, height);
         }
 
         protected override void OnPaint(PaintEventArgs e)

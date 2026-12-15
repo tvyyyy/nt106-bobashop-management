@@ -26,6 +26,7 @@ namespace BobaShop.CustomerApp.Forms
         public CartForm()
         {
             InitializeComponent();
+            OrderDialogLayout.Configure(this);
             Load += (_, _) => RenderCartItems();
             Shown += (_, _) => RenderCartItems();
             chkSelectAll.CheckedChanged += ChkSelectAll_CheckedChanged;

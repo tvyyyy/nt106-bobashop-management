@@ -50,6 +50,7 @@ public partial class CheckoutForm : Form
         MinimizeBox = false;
         BackColor = AppColors.Background;
         ClientSize = new Size(480, 616);
+        OrderDialogLayout.Configure(this);
 
         FormClosed += (_, _) => _orderApi.Dispose();
         Load += async (_, _) => await LoadTablesAsync();
