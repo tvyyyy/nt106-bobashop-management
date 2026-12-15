@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using BobaShop.ClientNetworkLogic.Controls;
 using BobaShop.ClientNetworkLogic.Theme;
 using BobaShop.CustomerApp.Controls;
@@ -44,7 +44,7 @@ public class AuthFormBase : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = AppColors.Background;
         ForeColor = AppColors.TextPrimary;
-        Font = AppFonts.Body;
+        Font = CustomerFonts.Body;
 
         var brandPanel = new AuthBrandPanel
         {
@@ -97,7 +97,7 @@ public class AuthFormBase : Form
         {
             AutoSize = true,
             MaximumSize = new Size(ContentWidth + Px(TitleTextInset), 0),
-            Font = AppFonts.Title,
+            Font = CustomerFonts.Title,
             ForeColor = AppColors.TextPrimary,
             Text = title,
             Margin = new Padding(-Px(TitleTextInset), 0, 0, 0),
@@ -108,7 +108,7 @@ public class AuthFormBase : Form
         {
             AutoSize = true,
             MaximumSize = new Size(ContentWidth + Px(LabelTextInset), 0),
-            Font = AppFonts.Body,
+            Font = CustomerFonts.Body,
             ForeColor = AppColors.TextSecondary,
             Text = subtitle,
             Margin = new Padding(-Px(LabelTextInset), 0, 0, Px(AppSpacing.Spacing16)),
@@ -126,7 +126,7 @@ public class AuthFormBase : Form
         var lblCaption = new Label
         {
             AutoSize = true,
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
             Text = label,
             Margin = new Padding(-Px(LabelTextInset), 0, 0, Px(AppSpacing.Spacing4)),
@@ -147,7 +147,7 @@ public class AuthFormBase : Form
             AutoSize = true,
             MinimumSize = new Size(ContentWidth + Px(LabelTextInset), Px(20)),
             MaximumSize = new Size(ContentWidth + Px(LabelTextInset), 0),
-            Font = AppFonts.Caption,
+            Font = CustomerFonts.Caption,
             ForeColor = AppColors.Error,
             Margin = new Padding(-Px(LabelTextInset), 0, 0, Px(AppSpacing.Spacing4)),
             UseMnemonic = false,
@@ -167,7 +167,7 @@ public class AuthFormBase : Form
             AutoSize = true,
             MinimumSize = new Size(ContentWidth + Px(LabelTextInset), Px(20)),
             MaximumSize = new Size(ContentWidth + Px(LabelTextInset), 0),
-            Font = AppFonts.Caption,
+            Font = CustomerFonts.Caption,
             ForeColor = AppColors.Error,
             Margin = new Padding(-Px(LabelTextInset), 0, 0, Px(AppSpacing.Spacing4)),
             UseMnemonic = false,
@@ -208,7 +208,7 @@ public class AuthFormBase : Form
             flpRow.Controls.Add(new Label
             {
                 AutoSize = true,
-                Font = AppFonts.Body,
+                Font = CustomerFonts.Body,
                 ForeColor = AppColors.TextSecondary,
                 Text = prefix,
                 Margin = new Padding(0),
@@ -227,7 +227,7 @@ public class AuthFormBase : Form
         return new LinkLabel
         {
             AutoSize = true,
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             Text = text,
             LinkColor = AppColors.Primary,
             ActiveLinkColor = AppColors.PrimaryDark,

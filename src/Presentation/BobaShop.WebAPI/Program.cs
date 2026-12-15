@@ -4,6 +4,8 @@ using BobaShop.Persistence.Seed;
 using BobaShop.Persistence.Seeding;
 using BobaShop.Infrastructure;
 using BobaShop.Application.Auth;
+using BobaShop.Application.Recommendations;
+using BobaShop.WebAPI.Endpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -25,6 +27,10 @@ builder.Logging.AddSimpleConsole();
 // 1. PostgreSQL (nguồn dữ liệu chính). Mật khẩu nằm trong User Secrets
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Thiếu ConnectionStrings:DefaultConnection.");
+var recommendationOptions = builder.Configuration.GetSection(RecommendationOptions.SectionName).Get<RecommendationOptions>()
+    ?? new RecommendationOptions();
+recommendationOptions.Validate();
+builder.Services.AddSingleton(recommendationOptions);
 builder.Services.AddPersistence(connectionString);
 builder.Services.AddInfrastructure(builder.Configuration);
 var jwtSection = builder.Configuration.GetSection("Jwt");
@@ -32,7 +38,7 @@ var jwtSettings = new AuthOptions
 {
     Issuer = jwtSection["Issuer"] ?? "BobaShop",
     Audience = jwtSection["Audience"] ?? "BobaShop.Clients",
-    Key = jwtSection["Key"] ?? string.Empty,
+    Key = jwtSection["Secret"] ?? jwtSection["Key"] ?? string.Empty,
     ExpiryMinutes = int.TryParse(jwtSection["ExpiryMinutes"], out var expiryMinutes) ? expiryMinutes : 60
 };
 if (string.IsNullOrWhiteSpace(jwtSettings.Key) || Encoding.UTF8.GetByteCount(jwtSettings.Key) < 32)
@@ -47,9 +53,22 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(30), RoleClaimType = "role"
     };
     options.MapInboundClaims = false;
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var path = context.Request.Path;
+            if ((path.StartsWithSegments(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Orders)
+                || path.StartsWithSegments(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Notifications))
+                && context.Request.Query.TryGetValue("access_token", out var token))
+                context.Token = token;
+            return Task.CompletedTask;
+        }
+    };
 });
 builder.Services.AddAuthorization(options =>
 {
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
     options.AddPolicy("Customer", policy => policy.RequireRole("Customer"));
     options.AddPolicy("Admin", policy => policy.RequireRole("Admin"));
 });
@@ -76,7 +95,19 @@ if (firebaseEnabled)
 }
 
 // 3. Controllers & Swagger
-builder.Services.AddControllers();
+builder.Services.AddScoped<IAuthService, BobaShop.Application.Services.AuthService>();
+builder.Services.AddControllers().AddJsonOptions(options => BobaShop.Application.Common.ApiJson.Configure(options.JsonSerializerOptions));
+builder.Services.AddScoped<BobaShop.Application.Interfaces.IMenuService, BobaShop.Application.Services.MenuService>();
+builder.Services.AddSingleton(builder.Configuration.GetRequiredSection("Pricing:SizeSurcharge").Get<BobaShop.Application.Services.SizePricingOptions>()!);
+builder.Services.AddSingleton<BobaShop.Application.Services.OrderPriceCalculator>();
+builder.Services.AddScoped<BobaShop.Application.Interfaces.IOrderService, BobaShop.Application.Services.OrderService>();
+builder.Services.AddSingleton<BobaShop.Application.Interfaces.IOrderNotifier, BobaShop.WebAPI.Services.SignalROrderNotifier>();
+builder.Services.AddSignalR().AddJsonProtocol(options => BobaShop.Application.Common.ApiJson.Configure(options.PayloadSerializerOptions));
+builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
+        .AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -111,6 +142,9 @@ else if (runSeed || runClearSeed)
 }
 
 // 5. Middleware pipeline
+app.UseMiddleware<BobaShop.WebAPI.Middleware.ExceptionHandlingMiddleware>();
+app.UseStatusCodePages();
+if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
@@ -123,8 +157,12 @@ app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+if (app.Environment.IsDevelopment()) app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapRecommendationEndpoints();
+app.MapHub<BobaShop.WebAPI.Hubs.OrderHub>(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Orders);
+app.MapHub<BobaShop.WebAPI.Hubs.NotificationHub>(BobaShop.Application.Common.Constants.ApiRoutes.Hubs.Notifications);
 
 app.Run();

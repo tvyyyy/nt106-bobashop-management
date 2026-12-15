@@ -3,9 +3,6 @@ using BobaShop.AdminApp.Forms.Main;
 using BobaShop.AdminApp.Services;
 using BobaShop.ClientNetworkLogic;
 using BobaShop.ClientNetworkLogic.Helpers;
-
-namespace BobaShop.AdminApp;
-
 static class Program
 {
     private const string ApiArgumentName = "--api";

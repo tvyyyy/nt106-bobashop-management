@@ -1,131 +1,170 @@
-using System.ComponentModel;
+﻿using System;
+using System.Drawing;
+using System.Windows.Forms;
+using BobaShop.AdminApp.Forms.Menu;
+using BobaShop.AdminApp.Forms.Orders;
+using BobaShop.AdminApp.Forms.Reports;
+using BobaShop.AdminApp.Forms.Tables;
 using BobaShop.AdminApp.Services;
-using BobaShop.ClientNetworkLogic.Helpers;
-using BobaShop.ClientNetworkLogic.Theme;
 
-namespace BobaShop.AdminApp.Forms.Main;
-
-/// <summary>
-/// Khung chính của AdminApp sau khi đăng nhập. Trong phạm vi giữa kỳ mới có thanh đầu trang
-/// (tên quản lý, đăng xuất); các màn quản lý thực đơn và voucher sẽ gắn vào vùng nội dung sau.
-/// </summary>
-[DesignerCategory("Code")]
-public class AdminMainForm : Form
+namespace BobaShop.AdminApp.Forms.Main
 {
-    private const int HeaderHeight = 72;
-    private const int PagePadding = 32;
-
-    private readonly Panel _pnlHeader;
-    private readonly Label _lblBrand;
-    private readonly Label _lblAccount;
-    private readonly LinkLabel _lnkLogout;
-
-    public AdminMainForm(AdminLoginResult session)
+    public partial class AdminMainForm : Form
     {
-        SuspendLayout();
+        private readonly AdminLoginResult? _session;
+        private Form? _activeChildForm;
+        private LinkLabel lnkMenu = null!;
+        private LinkLabel lnkTables = null!;
+        private LinkLabel lnkReports = null!;
 
-        Text = "BobaShop Quản trị";
-        AutoScaleMode = AutoScaleMode.None;
-        ClientSize = new Size(UiScale.Px(1000), UiScale.Px(640));
-        MinimumSize = new Size(UiScale.Px(800), UiScale.Px(480));
-        StartPosition = FormStartPosition.CenterScreen;
-        BackColor = AppColors.Background;
-        ForeColor = AppColors.TextPrimary;
-        Font = AppFonts.Body;
-
-        _pnlHeader = new Panel
+        public AdminMainForm()
         {
-            Dock = DockStyle.Top,
-            Height = UiScale.Px(HeaderHeight),
-            BackColor = AppColors.Surface,
-        };
-        _pnlHeader.Paint += PnlHeader_Paint;
+            InitializeComponent();
+            AddMenuNavLink();
+            BindEvents();
+        }
 
-        _lblBrand = new Label
+        public AdminMainForm(AdminLoginResult session) : this()
         {
-            AutoSize = true,
-            Font = AppFonts.Brand,
-            ForeColor = AppColors.Primary,
-            Text = "BobaShop Quản trị",
-            UseMnemonic = false,
-        };
+            _session = session;
+            var displayName = string.IsNullOrWhiteSpace(session.FullName) ? session.Email : session.FullName;
+            if (!string.IsNullOrWhiteSpace(displayName))
+            {
+                lblAccount.Text = displayName;
+            }
+            LayoutAccountRight();
 
-        var displayName = string.IsNullOrWhiteSpace(session.FullName) ? session.Email : session.FullName;
-        _lblAccount = new Label
+            // Mở mặc định màn hình Quản lý đơn hàng
+            OpenOrdersView();
+        }
+
+        public bool LoggedOut { get; private set; }
+
+        private void AddMenuNavLink()
         {
-            AutoSize = true,
-            Font = AppFonts.BodyBold,
-            ForeColor = AppColors.TextPrimary,
-            Text = displayName ?? string.Empty,
-            UseMnemonic = false,
-        };
+            lnkMenu = new LinkLabel
+            {
+                AutoSize = true,
+                Font = lnkOrders.Font,
+                LinkColor = lnkOrders.LinkColor,
+                ActiveLinkColor = lnkOrders.ActiveLinkColor,
+                VisitedLinkColor = lnkOrders.VisitedLinkColor,
+                LinkBehavior = lnkOrders.LinkBehavior,
+                Text = "Quản lý Menu & Topping",
+                Location = new Point(lnkOrders.Right + 32, lnkOrders.Top),
+                Cursor = Cursors.Hand
+            };
+            pnlHeader.Controls.Add(lnkMenu);
 
-        _lnkLogout = new LinkLabel
+            lnkTables = new LinkLabel
+            {
+                AutoSize = true,
+                Font = lnkOrders.Font,
+                LinkColor = lnkOrders.LinkColor,
+                ActiveLinkColor = lnkOrders.ActiveLinkColor,
+                VisitedLinkColor = lnkOrders.VisitedLinkColor,
+                LinkBehavior = lnkOrders.LinkBehavior,
+                Text = "Quản lý Bàn",
+                Location = new Point(lnkMenu.Right + 32, lnkOrders.Top),
+                Cursor = Cursors.Hand
+            };
+            pnlHeader.Controls.Add(lnkTables);
+
+            lnkReports = new LinkLabel
+            {
+                AutoSize = true,
+                Font = lnkOrders.Font,
+                LinkColor = lnkOrders.LinkColor,
+                ActiveLinkColor = lnkOrders.ActiveLinkColor,
+                VisitedLinkColor = lnkOrders.VisitedLinkColor,
+                LinkBehavior = lnkOrders.LinkBehavior,
+                Text = "Báo cáo doanh thu",
+                Location = new Point(lnkTables.Right + 32, lnkOrders.Top),
+                Cursor = Cursors.Hand
+            };
+            pnlHeader.Controls.Add(lnkReports);
+        }
+
+        private void BindEvents()
         {
-            AutoSize = true,
-            Font = AppFonts.BodyBold,
-            Text = "Đăng xuất",
-            LinkColor = AppColors.Primary,
-            ActiveLinkColor = AppColors.PrimaryDark,
-            VisitedLinkColor = AppColors.Primary,
-            LinkBehavior = LinkBehavior.HoverUnderline,
-            TabStop = true,
-            UseMnemonic = false,
-        };
+            pnlHeader.Paint += (_, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(228, 231, 236));
+                int y = pnlHeader.ClientSize.Height - 1;
+                e.Graphics.DrawLine(pen, 0, y, pnlHeader.ClientSize.Width, y);
+            };
 
-        _pnlHeader.Controls.Add(_lblBrand);
-        _pnlHeader.Controls.Add(_lblAccount);
-        _pnlHeader.Controls.Add(_lnkLogout);
+            pnlHeader.Resize += (_, _) => LayoutAccountRight();
 
-        var lblPlaceholder = new Label
+            lnkOrders.LinkClicked += (_, _) => OpenOrdersView();
+            lnkMenu.LinkClicked += (_, _) => OpenMenuView();
+            lnkTables.LinkClicked += (_, _) => OpenTablesView();
+            lnkReports.LinkClicked += (_, _) => OpenReportsView();
+
+            lnkLogout.LinkClicked += (_, _) =>
+            {
+                LoggedOut = true;
+                Close();
+            };
+
+            LayoutAccountRight();
+        }
+
+        private string? ResolveToken() =>
+            _session?.GetType().GetProperty("Token")?.GetValue(_session) as string
+            ?? _session?.GetType().GetProperty("AccessToken")?.GetValue(_session) as string;
+
+        private void OpenOrdersView()
         {
-            Dock = DockStyle.Fill,
-            ForeColor = AppColors.TextSecondary,
-            Text = "Bạn đã đăng nhập với quyền quản lý.\nCác màn quản lý thực đơn và voucher sẽ được bổ sung ở giai đoạn sau.",
-            TextAlign = ContentAlignment.MiddleCenter,
-            UseMnemonic = false,
-        };
+            if (_activeChildForm is AdminOrdersForm) return;
+            OpenChildForm(new AdminOrdersForm(ResolveToken()));
+        }
 
-        // Thêm control Fill trước, panel Top sau để thanh đầu trang được dock trước.
-        Controls.Add(lblPlaceholder);
-        Controls.Add(_pnlHeader);
+        private void OpenMenuView()
+        {
+            if (_activeChildForm is AdminMenuForm) return;
+            OpenChildForm(new AdminMenuForm(ResolveToken()));
+        }
 
-        ResumeLayout(false);
+        private void OpenTablesView()
+        {
+            if (_activeChildForm is AdminTablesForm) return;
+            OpenChildForm(new AdminTablesForm(ResolveToken()));
+        }
 
-        _pnlHeader.Resize += (_, _) => LayoutHeader();
-        _lnkLogout.LinkClicked += LnkLogout_LinkClicked;
-        LayoutHeader();
-    }
+        private void OpenReportsView()
+        {
+            if (_activeChildForm is AdminReportsForm) return;
+            OpenChildForm(new AdminReportsForm(ResolveToken()));
+        }
 
-    /// <summary>True nếu người dùng bấm Đăng xuất, để Program.cs mở lại màn đăng nhập.</summary>
-    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public bool LoggedOut { get; private set; }
+        private void OpenChildForm(Form childForm)
+        {
+            _activeChildForm?.Close();
+            _activeChildForm?.Dispose();
 
-    private void LayoutHeader()
-    {
-        var height = _pnlHeader.ClientSize.Height;
-        var padding = UiScale.Px(PagePadding);
+            childForm.TopLevel = false;
+            childForm.FormBorderStyle = FormBorderStyle.None;
+            childForm.Dock = DockStyle.Fill;
 
-        _lblBrand.Location = new Point(padding, (height - _lblBrand.PreferredHeight) / 2);
+            Controls.Add(childForm);
+            childForm.BringToFront();
+            childForm.Show();
+            _activeChildForm = childForm;
+        }
 
-        // Bên phải, xếp từ mép phải vào: đăng xuất, tên quản lý.
-        var right = _pnlHeader.ClientSize.Width - padding - _lnkLogout.PreferredWidth;
-        _lnkLogout.Location = new Point(right, (height - _lnkLogout.PreferredHeight) / 2);
-        right -= UiScale.Px(20) + _lblAccount.PreferredWidth;
-        _lblAccount.Location = new Point(right, (height - _lblAccount.PreferredHeight) / 2);
-    }
+        private void LayoutAccountRight()
+        {
+            int h = pnlHeader.ClientSize.Height;
+            int rightMargin = 28;
 
-    private void PnlHeader_Paint(object? sender, PaintEventArgs e)
-    {
-        // Đường kẻ mảnh ngăn thanh đầu trang với nội dung.
-        using var pen = new Pen(AppColors.Divider);
-        var y = _pnlHeader.ClientSize.Height - 1;
-        e.Graphics.DrawLine(pen, 0, y, _pnlHeader.ClientSize.Width, y);
-    }
+            lnkLogout.Location = new Point(
+                pnlHeader.ClientSize.Width - rightMargin - lnkLogout.PreferredWidth,
+                (h - lnkLogout.PreferredHeight) / 2);
 
-    private void LnkLogout_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
-    {
-        LoggedOut = true;
-        Close();
+            lblAccount.Location = new Point(
+                lnkLogout.Left - 20 - lblAccount.PreferredWidth,
+                (h - lblAccount.PreferredHeight) / 2);
+        }
     }
 }

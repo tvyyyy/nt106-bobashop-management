@@ -10,15 +10,15 @@ static class Program
 {
     private const string ApiArgumentName = "--api";
 
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
+
+    private const string DefaultApiUrl = "http://localhost:5227";
+
     [STAThread]
     static void Main(string[] args)
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
+        // https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
+        System.Windows.Forms.Application.SetDefaultFont(CustomerFonts.Body);
 
         try
         {
@@ -26,15 +26,10 @@ static class Program
         }
         catch (Exception ex)
         {
-            // Lỗi không lường trước: báo cho người dùng rồi thoát, thay vì để ứng dụng tắt đột ngột.
             DialogHelper.ShowError(null, $"Ứng dụng gặp lỗi và cần đóng lại.\n\nChi tiết: {ex.Message}");
         }
     }
 
-    /// <summary>
-    /// Đọc địa chỉ Web API từ tham số dòng lệnh "--api <địa chỉ>". Không có tham số này thì trả về null
-    /// và ứng dụng chạy bằng dữ liệu giả.
-    /// </summary>
     private static string? GetApiBaseUrl(string[] args)
     {
         for (var i = 0; i < args.Length - 1; i++)
@@ -45,7 +40,8 @@ static class Program
             }
         }
 
-        return null;
+        // Trả về URL mặc định để khi bấm F5 chạy trực tiếp vẫn kết nối sang Server thật
+        return DefaultApiUrl;
     }
 
     private static void Run(string? apiBaseUrl)
@@ -53,12 +49,10 @@ static class Program
         IAuthService authService;
         IProfileService profileService;
         IMenuService menuService;
-
         IPromotionService promotionService;
 
         if (apiBaseUrl is null)
         {
-            // Bản giả của xác thực giữ luôn danh sách tài khoản nên kiêm cả service hồ sơ.
             var fakeAccounts = new FakeAuthService();
             authService = fakeAccounts;
             profileService = fakeAccounts;
@@ -67,8 +61,6 @@ static class Program
         }
         else
         {
-            // ApiClient sống suốt vòng đời ứng dụng nên không cần Dispose.
-            // Địa chỉ gốc phải kết thúc bằng dấu "/" thì các đường dẫn "api/..." mới nối đúng.
             var apiClient = new ApiClient(apiBaseUrl.TrimEnd('/') + "/");
             var realAccounts = new AuthService(apiClient);
             authService = realAccounts;
@@ -77,8 +69,6 @@ static class Program
             promotionService = new PromotionService(apiClient);
         }
 
-        // Đăng nhập rồi vào trang chủ. Đăng xuất thì quay lại màn đăng nhập,
-        // còn đóng cửa sổ thì thoát ứng dụng.
         while (true)
         {
             LoginResult? session;

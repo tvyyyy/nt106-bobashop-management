@@ -34,7 +34,14 @@ public class ProductCard : Control
             | ControlStyles.ResizeRedraw,
             true);
         BackColor = AppColors.Surface;
+        Cursor = Cursors.Hand;
         TabStop = false;
+
+        Click += (_, _) =>
+        {
+            using var detailForm = new Forms.picProduct(Product, _image);
+            detailForm.ShowDialog(FindForm());
+        };
     }
 
     public MenuProduct Product { get; }
@@ -76,7 +83,7 @@ public class ProductCard : Control
         graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
         var padding = UiScale.Px(TextPadding);
-        var priceHeight = (float)Math.Ceiling(AppFonts.Heading.GetHeight(graphics));
+        var priceHeight = (float)Math.Ceiling(CustomerFonts.Heading.GetHeight(graphics));
         var priceTop = Height - padding - priceHeight;
         var nameBounds = new RectangleF(
             padding,
@@ -92,8 +99,8 @@ public class ProductCard : Control
             FormatFlags = StringFormatFlags.LineLimit,
         };
 
-        graphics.DrawString(Product.ProductName, AppFonts.BodyBold, nameBrush, nameBounds, nameFormat);
-        graphics.DrawString(Formatter.Currency(Product.Price), AppFonts.Heading, priceBrush, padding, priceTop);
+        graphics.DrawString(Product.ProductName, CustomerFonts.BodyBold, nameBrush, nameBounds, nameFormat);
+        graphics.DrawString(Formatter.Currency(Product.Price), CustomerFonts.Heading, priceBrush, padding, priceTop);
 
         using var border = new Pen(AppColors.Divider);
         graphics.DrawRectangle(border, 0, 0, Width - 1, Height - 1);

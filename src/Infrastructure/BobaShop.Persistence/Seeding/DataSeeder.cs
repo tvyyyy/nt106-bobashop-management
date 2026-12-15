@@ -157,7 +157,7 @@ public static class DataSeeder
 
     /// <summary>
     /// Tạo danh mục, món, topping còn thiếu theo SeedCatalog (khớp theo tên, giữ nguyên dòng đã có),
-    /// rồi đặt IsAvailable và ngày thêm món theo catalog.
+    /// rồi đặt IsAvailable, ImageURL và ngày thêm món theo catalog.
     /// </summary>
     private static async Task<CatalogMap> EnsureCatalogAsync(ApplicationDbContext db, DateTime now, CancellationToken ct)
     {
@@ -177,7 +177,13 @@ public static class DataSeeder
                 p.Category.CategoryName == item.Category && p.ProductName == item.Name);
             if (product is null)
             {
-                product = new Product { Category = categories[item.Category], ProductName = item.Name, Price = item.Price };
+                product = new Product
+                {
+                    Category = categories[item.Category],
+                    ProductName = item.Name,
+                    Price = item.Price,
+                    ImageURL = GetDefaultImageUrl(item),
+                };
                 db.Products.Add(product);
             }
 
@@ -207,6 +213,7 @@ public static class DataSeeder
         {
             var product = products[item.Code];
             product.IsAvailable = item.IsAvailable;
+            product.ImageURL ??= GetDefaultImageUrl(item);
             if (hasProductCreatedAt)
             {
                 db.Entry(product).Property("CreatedAt").CurrentValue = now.AddDays(-item.AddedDaysAgo);
@@ -220,6 +227,24 @@ public static class DataSeeder
 
         await db.SaveChangesAsync(ct);
         return new CatalogMap(products, toppings);
+    }
+
+    private static string GetDefaultImageUrl(CatalogProduct item)
+    {
+        return item.Category switch
+        {
+            SeedCatalog.MilkTea => item.Code.EndsWith('1') || item.Code.EndsWith('3') || item.Code.EndsWith('5') || item.Code.EndsWith('7')
+                ? "/images/products/milktea-1.jpg"
+                : "/images/products/milktea-2.jpg",
+            SeedCatalog.FruitTea => item.Code.EndsWith('1') || item.Code.EndsWith('3') || item.Code.EndsWith('5')
+                ? "/images/products/fruittea-1.jpg"
+                : "/images/products/fruittea-2.jpg",
+            SeedCatalog.Coffee => "/images/products/coffee-1.jpg",
+            SeedCatalog.IceBlended => "/images/products/iceblended-1.jpg",
+            SeedCatalog.PureTea => "/images/products/puretea-1.jpg",
+            SeedCatalog.Yogurt => item.Code == "SC03" ? "/images/products/special-1.jpg" : "/images/products/yogurt-1.jpg",
+            _ => "/images/products/milktea-1.jpg",
+        };
     }
 
     private static async Task<List<SeedUser>> CreateUsersAsync(

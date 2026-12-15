@@ -53,7 +53,7 @@ public class ProfileForm : Form
         StartPosition = FormStartPosition.CenterParent;
         BackColor = AppColors.Background;
         ForeColor = AppColors.TextPrimary;
-        Font = AppFonts.Body;
+        Font = CustomerFonts.Body;
 
         var contentWidth = ClientSize.Width - (UiScale.Px(SidePadding) * 2);
         var left = UiScale.Px(SidePadding);
@@ -72,9 +72,9 @@ public class ProfileForm : Form
         _lblName = new Label
         {
             AutoSize = false,
-            Size = new Size(contentWidth, AppFonts.Title.Height + UiScale.Px(4)),
+            Size = new Size(contentWidth, CustomerFonts.Title.Height + UiScale.Px(4)),
             Location = new Point(left, y),
-            Font = AppFonts.Title,
+            Font = CustomerFonts.Title,
             ForeColor = AppColors.TextPrimary,
             TextAlign = ContentAlignment.MiddleCenter,
             AutoEllipsis = true,
@@ -85,7 +85,7 @@ public class ProfileForm : Form
         _lblTier = new Label
         {
             AutoSize = true,
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             BackColor = AppColors.Primary,
             ForeColor = AppColors.OnPrimary,
             Padding = new Padding(UiScale.Px(12), UiScale.Px(4), UiScale.Px(12), UiScale.Px(4)),
@@ -93,7 +93,7 @@ public class ProfileForm : Form
             UseMnemonic = false,
             Visible = false,
         };
-        y += AppFonts.BodyBold.Height + UiScale.Px(8) + UiScale.Px(20);
+        y += CustomerFonts.BodyBold.Height + UiScale.Px(8) + UiScale.Px(20);
 
         _lblStatus = new Label
         {
@@ -178,7 +178,7 @@ public class ProfileForm : Form
             AutoSize = false,
             Size = new Size(_pnlRows.Width - captionWidth, rowHeight - 1),
             Location = new Point(captionWidth, top),
-            Font = AppFonts.BodyBold,
+            Font = CustomerFonts.BodyBold,
             ForeColor = AppColors.TextPrimary,
             TextAlign = ContentAlignment.MiddleRight,
             AutoEllipsis = true,
@@ -256,7 +256,7 @@ public class ProfileForm : Form
             Alignment = StringAlignment.Center,
             LineAlignment = StringAlignment.Center,
         };
-        graphics.DrawString(_initials, AppFonts.Title, textBrush, bounds, centered);
+        graphics.DrawString(_initials, CustomerFonts.Title, textBrush, bounds, centered);
     }
 
     private void PnlRows_Paint(object? sender, PaintEventArgs e)
