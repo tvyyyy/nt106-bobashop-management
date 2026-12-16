@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using BobaShop.Application.DTOs.Orders;
@@ -15,7 +18,9 @@ namespace BobaShop.CustomerApp.Forms;
 
 public partial class CheckoutForm : Form
 {
-    private readonly OrderApiService _orderApi = new();
+    private const string ApiBaseUrl = "http://localhost:5227/";
+
+    private readonly OrderApiService _orderApi = new(ApiBaseUrl);
     private readonly IReadOnlyList<CartItem> _items;
     private readonly string? _voucherCode;
     private readonly decimal _discountAmount;
@@ -139,7 +144,7 @@ public partial class CheckoutForm : Form
             Size = new Size(432, 32)
         };
         _cboPayment.Items.Add(new PaymentOption(PaymentMethod.Cash, "Tiền mặt (Cash - Thanh toán khi nhận món)"));
-        _cboPayment.Items.Add(new PaymentOption(PaymentMethod.PayOS, "Chuyển khoản QR (PayOS)"));
+        _cboPayment.Items.Add(new PaymentOption(PaymentMethod.PayOS, "Chuyển khoản ngân hàng / Ví điện tử (VietQR)"));
         _cboPayment.SelectedIndex = 0;
 
         var lblNote = new Label
@@ -318,6 +323,58 @@ public partial class CheckoutForm : Form
             }
 
             CreatedOrder = result.Data;
+
+            // Nếu khách chọn chuyển khoản QR (PayOS)
+            if (paymentMethod == PaymentMethod.PayOS)
+            {
+                int amountToPay = (int)Math.Round(Math.Max(0m, _items.Sum(i => i.TotalPrice) - _discountAmount));
+                if (amountToPay < 2000) amountToPay = 2000; // PayOS yêu cầu tối thiểu 2.000đ
+
+                using var http = new HttpClient { BaseAddress = new Uri(ApiBaseUrl) };
+                if (!string.IsNullOrWhiteSpace(SessionManager.Current.AccessToken))
+                {
+                    http.DefaultRequestHeaders.Authorization =
+                        new AuthenticationHeaderValue("Bearer", SessionManager.Current.AccessToken);
+                }
+
+                var qrResp = await http.PostAsJsonAsync("api/payments/create-qr", new
+                {
+                    OrderId = result.Data.OrderID,
+                    Amount = amountToPay
+                });
+
+                if (!qrResp.IsSuccessStatusCode)
+                {
+                    string errDetail = await qrResp.Content.ReadAsStringAsync();
+                    MessageBox.Show(
+                        $"Không tạo được mã QR PayOS (HTTP {(int)qrResp.StatusCode}).\n{errDetail}",
+                        "Lỗi PayOS",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                    return;
+                }
+
+                var qrData = await qrResp.Content.ReadFromJsonAsync<PayOSQrResponse>();
+                if (qrData is not null)
+                {
+                    using var qrForm = new PayOSQrForm(
+                        ApiBaseUrl,
+                        qrData.OrderCode,
+                        qrData.QrCode,
+                        qrData.Amount,
+                        qrData.AccountName,
+                        qrData.AccountNumber);
+
+                    if (qrForm.ShowDialog(this) != DialogResult.OK)
+                    {
+                        MessageBox.Show("Bạn đã hủy thanh toán QR. Đơn hàng vẫn được lưu ở trạng thái chờ thanh toán.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        DialogResult = DialogResult.OK;
+                        Close();
+                        return;
+                    }
+                }
+            }
+
             MessageBox.Show(
                 $"Đặt đơn #{result.Data.OrderID} thành công! Quán đã nhận được đơn hàng của bạn.",
                 "Hoàn tất thanh toán",
@@ -326,6 +383,14 @@ public partial class CheckoutForm : Form
 
             DialogResult = DialogResult.OK;
             Close();
+        }
+        catch (HttpRequestException ex)
+        {
+            MessageBox.Show(
+                $"Không kết nối được tới máy chủ API ({ApiBaseUrl}). Hãy chắc chắn BobaShop.WebAPI đang chạy.\nChi tiết: {ex.Message}",
+                "Lỗi kết nối",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error);
         }
         finally
         {
@@ -344,4 +409,11 @@ public partial class CheckoutForm : Form
     {
         public override string ToString() => DisplayName;
     }
+
+    private sealed record PayOSQrResponse(
+        long OrderCode,
+        string QrCode,
+        string AccountNumber,
+        string AccountName,
+        int Amount);
 }
