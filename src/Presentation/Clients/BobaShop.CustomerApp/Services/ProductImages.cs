@@ -15,6 +15,13 @@ internal static class ProductImages
             ["ca phe muoi"] = Photo("ca-phe-muoi.jpeg"),
             ["cold brew cam"] = Photo("cold-brew-cam.png"),
             ["cookie & cream da xay"] = Photo("cookie-cream.jpg"),
+            ["americano sua"] = Photo("americano-sua.jpg"),
+            ["latte"] = Photo("latte.jpg"),
+            ["americano"] = Photo("americano.jpg"),
+            ["cortado"] = Photo("cortado.jpg"),
+            ["espresso"] = Photo("espresso.jpg"),
+            ["chocolate nong"] = Photo("chocolate-nong.jpg"),
+            ["ca cao"] = Photo("ca-cao.jpg"),
         };
 
     // Ảnh dùng chung giữa thẻ, chi tiết và giỏ hàng trong suốt vòng đời ứng dụng.
