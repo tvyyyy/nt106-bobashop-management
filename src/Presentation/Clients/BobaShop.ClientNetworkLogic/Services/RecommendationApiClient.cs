@@ -142,18 +142,38 @@ namespace BobaShop.ClientNetworkLogic.Services
 
         public Image? LoadImage(string? url)
         {
-            if (string.IsNullOrEmpty(url)) return null;
-            string fullPath = Path.Combine(_resourcePath, url);
-            if (File.Exists(fullPath)) return Image.FromFile(fullPath);
+            if (string.IsNullOrWhiteSpace(url)) return null;
+
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var absoluteUri))
+            {
+                string relative = url.TrimStart('/', '\\');
+                string fullPath = Path.Combine(_resourcePath, relative);
+                if (File.Exists(fullPath))
+                {
+                    using var localImg = Image.FromFile(fullPath);
+                    return new Bitmap(localImg);
+                }
+
+                if (_httpClient?.BaseAddress is null) return null;
+                absoluteUri = new Uri(_httpClient.BaseAddress, relative);
+            }
+
+            if (absoluteUri.Scheme is not ("http" or "https")) return null;
 
             try
             {
-                using var client = new System.Net.WebClient();
-                byte[] data = client.DownloadData(url);
+                byte[] data = _httpClient is not null
+                    ? _httpClient.GetByteArrayAsync(absoluteUri).GetAwaiter().GetResult()
+                    : new System.Net.WebClient().DownloadData(absoluteUri);
+
                 using var ms = new MemoryStream(data);
-                return Image.FromStream(ms);
+                using var remoteImg = Image.FromStream(ms);
+                return new Bitmap(remoteImg);
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
         }
-    }
+}
 }

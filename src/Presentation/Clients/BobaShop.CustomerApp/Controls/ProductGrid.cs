@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using BobaShop.ClientNetworkLogic.Helpers;
 using BobaShop.ClientNetworkLogic.Theme;
+using BobaShop.ClientNetworkLogic.Services;
 using BobaShop.CustomerApp.Services;
 
 namespace BobaShop.CustomerApp.Controls;
@@ -31,7 +32,7 @@ public class ProductGrid : FlowLayoutPanel
     /// </summary>
     public int HorizontalInset => UiScale.Px(CardGap) / 2;
 
-    public void SetProducts(IEnumerable<MenuProduct> products)
+    public void SetProducts(IEnumerable<MenuProduct> products, RecommendationApiClient? apiClient = null)
     {
         SuspendLayout();
         Controls.Clear();
@@ -42,9 +43,22 @@ public class ProductGrid : FlowLayoutPanel
 
         _cards.Clear();
 
+        var fallbackClient = apiClient ?? new RecommendationApiClient("http://localhost:5227");
+        var loadedCache = new Dictionary<string, Image?>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var product in products)
         {
-            var card = new ProductCard(product, ProductImages.Find(product.ProductName));
+            var image = ProductImages.Find(product.ProductName);
+            if (image is null && !string.IsNullOrWhiteSpace(product.ImageUrl))
+            {
+                if (!loadedCache.TryGetValue(product.ImageUrl, out image))
+                {
+                    image = fallbackClient.LoadImage(product.ImageUrl);
+                    loadedCache[product.ImageUrl] = image;
+                }
+            }
+
+            var card = new ProductCard(product, image);
             _cards.Add(card);
             Controls.Add(card);
         }
