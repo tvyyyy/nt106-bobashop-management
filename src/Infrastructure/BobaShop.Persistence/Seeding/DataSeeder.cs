@@ -337,24 +337,7 @@ public static class DataSeeder
     }
 
     private static string? GetDefaultImageUrl(CatalogProduct item)
-    {
-        if (item.Code is "CF07" or "CF08" or "CF09" or "CF10" or "CF11" or "CC01" or "CC02")
-            return null;
-        return item.Category switch
-        {
-            SeedCatalog.MilkTea => item.Code.EndsWith('1') || item.Code.EndsWith('3') || item.Code.EndsWith('5') || item.Code.EndsWith('7')
-                ? "/images/products/milktea-1.jpg"
-                : "/images/products/milktea-2.jpg",
-            SeedCatalog.FruitTea => item.Code.EndsWith('1') || item.Code.EndsWith('3') || item.Code.EndsWith('5')
-                ? "/images/products/fruittea-1.jpg"
-                : "/images/products/fruittea-2.jpg",
-            SeedCatalog.Coffee => "/images/products/coffee-1.jpg",
-            SeedCatalog.IceBlended => "/images/products/iceblended-1.jpg",
-            SeedCatalog.PureTea => "/images/products/puretea-1.jpg",
-            SeedCatalog.Yogurt => item.Code == "SC03" ? "/images/products/special-1.jpg" : "/images/products/yogurt-1.jpg",
-            _ => "/images/products/milktea-1.jpg",
-        };
-    }
+        => $"/images/products/{item.Code.ToLowerInvariant()}.png";
 
     private static async Task<List<SeedUser>> CreateUsersAsync(
         ApplicationDbContext db,
