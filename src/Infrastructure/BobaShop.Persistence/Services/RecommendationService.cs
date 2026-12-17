@@ -10,12 +10,14 @@ public sealed class RecommendationService : IRecommendationService
 {
     private readonly ApplicationDbContext _db;
     private readonly RecommendationOptions _options;
+    private readonly AlsRecommendationStore _alsStore;
 
     public RecommendationService(ApplicationDbContext db, RecommendationOptions options)
     {
         _db = db;
         _options = options;
         options.Validate();
+        _alsStore = new AlsRecommendationStore(options.AlsRecommendationsPath);
     }
 
     public async Task<IReadOnlyList<RecommendedProductDto>> GetPopularAsync(
@@ -82,6 +84,51 @@ public sealed class RecommendationService : IRecommendationService
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
         var limit = GetLimit(topN);
+
+        var alsItems = _alsStore.GetForUser(userId);
+        if (alsItems is { Count: > 0 })
+        {
+            var alsIds = alsItems.Select(x => x.ProductId).Distinct().ToArray();
+            var availableProducts = await _db.Products.AsNoTracking()
+                .Where(p => p.IsAvailable && alsIds.Contains(p.ProductID))
+                .Select(p => new { p.ProductID, p.ProductName, p.Price, p.ImageURL })
+                .ToDictionaryAsync(p => p.ProductID, cancellationToken);
+
+            var alsResult = new List<RecommendedProductDto>(limit);
+            var seen = new HashSet<int>();
+            foreach (var item in alsItems)
+            {
+                if (alsResult.Count >= limit) break;
+                if (!seen.Add(item.ProductId)) continue;
+                if (!availableProducts.TryGetValue(item.ProductId, out var p)) continue;
+
+                alsResult.Add(new RecommendedProductDto
+                {
+                    ProductID = p.ProductID,
+                    Name = p.ProductName,
+                    Price = p.Price,
+                    ImageURL = p.ImageURL,
+                    Score = item.Score,
+                    Reason = "Phù hợp với sở thích của bạn"
+                });
+            }
+
+            if (alsResult.Count > 0)
+            {
+                if (alsResult.Count < limit)
+                {
+                    var fallback = await GetFallbackAsync(limit, cancellationToken);
+                    foreach (var fb in fallback)
+                    {
+                        if (alsResult.Count >= limit) break;
+                        if (seen.Add(fb.ProductID))
+                            alsResult.Add(fb);
+                    }
+                }
+                return alsResult;
+            }
+        }
+
         var now = DateTime.UtcNow;
         var orders = _db.Orders.AsNoTracking().Where(o => o.UserID == userId &&
             o.Status == OrderStatus.Completed && o.CreatedAt <= now);

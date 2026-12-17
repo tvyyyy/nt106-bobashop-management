@@ -54,3 +54,15 @@ ml\.venv\Scripts\python.exe ml\src\preprocess.py --alpha 10
 ```
 
 Xem [thống kê và quy ước chia tập](reports/preprocessing.md). Dữ liệu trong `ml/data/processed/<nguồn>/` gồm mapping khách/món và hai thư mục `temporal`, `last_order`. Dùng mapping cùng phiên bản với ma trận. Dữ liệu mô phỏng dựa trên menu đang bán tại lúc xuất, không mô tả ngày ra mắt thực tế của món.
+
+## Giai đoạn 3: Train & Đánh giá Implicit ALS
+
+Chạy từ thư mục `ml/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.train --dataset coffee_sales
+.\.venv\Scripts\python.exe -m src.train --dataset bobashop
+.\.venv\Scripts\python.exe -m src.evaluate --dataset all --report
+```
+
+Model và metadata được lưu tại `ml/artifacts/<dataset>/`, báo cáo và biểu đồ lưu tại `ml/reports/model_evaluation.md` và `ml/reports/figures/`.
