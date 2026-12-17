@@ -118,6 +118,20 @@ public static class DataSeeder
     }
 
     /// <summary>
+    /// Đồng bộ catalog (danh mục, món, topping) theo hướng idempotent: chỉ thêm phần còn thiếu,
+    /// không xóa dữ liệu cũ, không sửa ProductID hiện có và không bị chặn bởi user @seed.local.
+    /// </summary>
+    public static async Task SyncCatalogAsync(
+        ApplicationDbContext db,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await EnsureCatalogAsync(db, now, ct);
+        await transaction.CommitAsync(ct);
+    }
+
+    /// <summary>
     /// Xóa dữ liệu seed theo đúng thứ tự khóa ngoại: Feedbacks, OrderDetailToppings, OrderDetails, Orders,
     /// rồi các bảng con khác của user, cuối cùng là Users @seed.local. Không xóa catalog món/topping.
     /// </summary>
