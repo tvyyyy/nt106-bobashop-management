@@ -166,6 +166,25 @@ public sealed class OrderApiService : IDisposable
                 var root = doc.RootElement;
                 if (root.ValueKind == JsonValueKind.Object)
                 {
+                    // Đọc chi tiết lỗi trong object "errors" (nếu có)
+                    if (root.TryGetProperty("errors", out var errorsProp) && errorsProp.ValueKind == JsonValueKind.Object)
+                    {
+                        var details = new List<string>();
+                        foreach (var field in errorsProp.EnumerateObject())
+                        {
+                            if (field.Value.ValueKind == JsonValueKind.Array)
+                            {
+                                foreach (var item in field.Value.EnumerateArray())
+                                {
+                                    if (item.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(item.GetString()))
+                                        details.Add($"{field.Name}: {item.GetString()}");
+                                }
+                            }
+                        }
+                        if (details.Count > 0)
+                            return string.Join("\n", details);
+                    }
+
                     foreach (var key in new[] { "detail", "message", "title", "error" })
                     {
                         foreach (var prop in root.EnumerateObject())
@@ -194,7 +213,6 @@ public sealed class OrderApiService : IDisposable
             _ => $"Yêu cầu thất bại (HTTP {(int)statusCode})."
         };
     }
-
     public void Dispose()
     {
         _apiClient.Dispose();

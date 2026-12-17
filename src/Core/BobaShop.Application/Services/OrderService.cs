@@ -13,7 +13,8 @@ public sealed class OrderService(IOrderRepository repository, IUnitOfWork unitOf
         var errors = new Dictionary<string, string[]>();
         if (request.Items is not { Length: > 0 } || request.Items.Any(x => x is null || x.ToppingIDs is null))
             throw new ValidationException(new Dictionary<string, string[]> { ["items"] = ["Danh sách món không hợp lệ."] });
-        if (request.PaymentMethod != PaymentMethod.Cash) errors["paymentMethod"] = ["Chỉ hỗ trợ tiền mặt."];
+        if (request.PaymentMethod is not (PaymentMethod.Cash or PaymentMethod.PayOS))
+            errors["paymentMethod"] = ["Phương thức thanh toán không hợp lệ."];
         if (request.OrderType == OrderType.DineIn
             ? request.TableID is not int table || !await repository.ActiveTableAsync(table, ct)
             : request.TableID.HasValue) errors["tableID"] = ["Bàn không hợp lệ cho loại đơn này."];
@@ -29,9 +30,17 @@ public sealed class OrderService(IOrderRepository repository, IUnitOfWork unitOf
                 errors[$"items[{index}]"] = ["Kiểm tra món còn bán, số lượng và topping trùng hoặc hết hàng."];
                 continue;
             }
-            order.OrderDetails.Add(new OrderDetail { ProductID = item.ProductID, Quantity = item.Quantity, UnitPrice = prices.UnitPrice(price, item.Size),
-                Size = item.Size, IceLevel = item.IceLevel, SugarLevel = item.SugarLevel, Note = item.Note,
-                OrderDetailToppings = item.ToppingIDs.Select(id => new OrderDetailTopping { ToppingID = id, Price = toppings[id] }).ToList() });
+            order.OrderDetails.Add(new OrderDetail
+            {
+                ProductID = item.ProductID,
+                Quantity = item.Quantity,
+                UnitPrice = prices.UnitPrice(price, item.Size),
+                Size = item.Size,
+                IceLevel = item.IceLevel,
+                SugarLevel = item.SugarLevel,
+                Note = item.Note,
+                OrderDetailToppings = item.ToppingIDs.Select(id => new OrderDetailTopping { ToppingID = id, Price = toppings[id] }).ToList()
+            });
         }
         if (errors.Count != 0) throw new ValidationException(errors);
         prices.UpdateTotals(order);

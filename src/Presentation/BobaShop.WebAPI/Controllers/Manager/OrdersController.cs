@@ -5,7 +5,7 @@ using BobaShop.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace BobaShop.WebAPI.Controllers.Customer;
+namespace BobaShop.WebAPI.Controllers.Manager;
 
 [ApiController, Authorize, Route(ApiRoutes.Orders.Base)]
 public sealed class OrdersController(IOrderService orders) : ControllerBase
