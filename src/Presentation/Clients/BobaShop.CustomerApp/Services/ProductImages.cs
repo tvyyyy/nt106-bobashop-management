@@ -22,6 +22,10 @@ internal static class ProductImages
             ["espresso"] = Photo("espresso.jpg", "ca-phe-den-da.jpg"),
             ["chocolate nong"] = Photo("chocolate-nong.jpg", "cookie-cream.jpg"),
             ["ca cao"] = Photo("ca-cao.jpg", "cookie-cream.jpg"),
+            ["tra dao cam sa"] = Photo("tra-dao-cam-sa.webp"),
+            ["tra vai"] = Photo("tra-vai.jpg"),
+            ["tra sua tran chau"] = Photo("tra-sua-tran-chau.jpg"),
+            ["tra sua matcha"] = Photo("tra-sua-matcha.jpg"),
         };
 
     // Ảnh dùng chung giữa thẻ, chi tiết và giỏ hàng trong suốt vòng đời ứng dụng.

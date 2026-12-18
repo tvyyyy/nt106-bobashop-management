@@ -130,6 +130,28 @@ public class HomePage : Panel
 
         Controls.Add(_footer);
 
+        var btnRecommendBot = new Button
+        {
+            Text = "🤖",
+            Size = new Size(52, 52),
+            BackColor = AppColors.Primary,
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI Emoji", 18f, FontStyle.Regular),
+            Cursor = Cursors.Hand,
+            Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
+            Location = new Point(Math.Max(0, Width - 76), Math.Max(0, Height - 76)),
+        };
+        btnRecommendBot.FlatAppearance.BorderSize = 0;
+        var path = new System.Drawing.Drawing2D.GraphicsPath();
+        path.AddEllipse(0, 0, btnRecommendBot.Width, btnRecommendBot.Height);
+        btnRecommendBot.Region = new Region(path);
+        var tip = new ToolTip();
+        tip.SetToolTip(btnRecommendBot, "Gợi ý dành riêng cho bạn");
+        btnRecommendBot.Click += (_, _) => ScrollControlIntoView(_lblForYou);
+        Controls.Add(btnRecommendBot);
+        btnRecommendBot.BringToFront();
+
         Resize += (_, _) => LayoutContent();
         LayoutContent();
     }
